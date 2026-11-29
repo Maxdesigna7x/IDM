@@ -28,19 +28,12 @@ struct Context {
     }
 };
 void require(bool condition, std::string const& message) { if (!condition) throw std::runtime_error(message); }
-// Waits for a torrent state. With a peer port, the peer is dialled again every few seconds while nothing is connected:
-// on a busy CI machine the first connection attempt is sometimes dropped and libtorrent does not retry it on its own.
-template<class P> json until(Context& c, std::string const& id, P predicate, int seconds=35, int peer_port=0) {
-    auto start=std::chrono::steady_clock::now(); auto end=start+std::chrono::seconds(seconds); json last;
-    auto next_dial=start+3s;
+template<class P> json until(Context& c, std::string const& id, P predicate, int seconds=35) {
+    auto end=std::chrono::steady_clock::now()+std::chrono::seconds(seconds); json last;
     do {
         last=c.call({{"action","status"},{"id",id}});
         if (last.value("state","")=="failed") throw std::runtime_error(last.dump());
         if (predicate(last)) return last;
-        if (peer_port>0 && std::chrono::steady_clock::now()>=next_dial) {
-            if (last.value("connections",0)==0) { try { c.call({{"action","connect_peer"},{"id",id},{"port",peer_port}}); } catch (std::exception const&) {} }
-            next_dial=std::chrono::steady_clock::now()+3s;
-        }
         std::this_thread::sleep_for(50ms);
     } while(std::chrono::steady_clock::now()<end);
     last.erase("metainfo");
@@ -86,24 +79,30 @@ int main() {
         auto preview=context->call({{"action","add"},{"id","preview"},{"preview",true},{"metainfo",meta}});
         require(!preview.at("payload_complete").get<bool>(),"Metadata was incorrectly completed as content");
         require(preview.at("files").size()==2,"File preview is incomplete");
+        // The order of files inside the torrent follows the file system's directory listing, which differs between
+        // machines, so look up which index holds the file to download instead of assuming it is the first one.
+        auto ends_with=[](std::string const& text, std::string const& tail){ return text.size()>=tail.size() && text.compare(text.size()-tail.size(),tail.size(),tail)==0; };
+        int const selected=ends_with(preview["files"][0].value("path",std::string()),"selected.bin")?0:1;
+        require(ends_with(preview["files"][selected].value("path",std::string()),"selected.bin"),"File preview has no selected.bin");
+        auto const priorities=selected==0?json::array({7,0}):json::array({0,7});
         context->call({{"action","resume"},{"id","preview"}},false);
         context->call({{"action","remove"},{"id","preview"}});
         context->call({{"action","add"},{"id","magnet"},{"preview",true},{"source",seeding.at("magnet")}});
         context->call({{"action","connect_peer"},{"id","magnet"},{"port",port}});
-        auto magnet=until(*context,"magnet",[](json const& x){return x["state"]=="preview";},35,port);
+        auto magnet=until(*context,"magnet",[](json const& x){return x["state"]=="preview";});
         require(magnet.at("files").size()==2 && !magnet.at("payload_complete").get<bool>(),"Magnet metadata preview failed");
         context->call({{"action","remove"},{"id","magnet"}});
-        context->call({{"action","add"},{"id","payload"},{"preview",false},{"metainfo",meta},{"destination",(base/"download").u8string()}, {"priorities",{7,0}},{"download_limit",256*1024}});
+        context->call({{"action","add"},{"id","payload"},{"preview",false},{"metainfo",meta},{"destination",(base/"download").u8string()}, {"priorities",priorities},{"download_limit",256*1024}});
         context->call({{"action","resume"},{"id","payload"}});
         context->call({{"action","connect_peer"},{"id","payload"},{"port",port}});
-        auto partial=until(*context,"payload",[](json const& x){return x.at("received").get<long long>()>65536;},35,port);
+        auto partial=until(*context,"payload",[](json const& x){return x.at("received").get<long long>()>65536;});
         require(!partial.at("payload_complete").get<bool>(),"Partial torrent was completed early");
         context->call({{"action","pause"},{"id","payload"}});
         context.reset(); // Flush and persist, then create a fresh native session (actual application restart).
         require(fs::exists(base/"download-state"/"torrent-payload.resume"),"Native checkpoint missing");
         context=std::make_unique<Context>(base/"download-state");
         auto restored=context->call({{"action","restore"},{"id","payload"}});
-        require(restored["files"][0]["priority"]==7 && restored["files"][1]["priority"]==0,"Priorities lost after restart");
+        require(restored["files"][selected]["priority"]==7 && restored["files"][1-selected]["priority"]==0,"Priorities lost after restart");
         auto tuned=context->call({{"action","configure"},{"id","payload"},{"download_limit",0},{"trackers",{"http://127.0.0.1:9/announce"}},{"max_connections",40},{"max_uploads",4},{"sequential",true}});
         require(tuned["max_connections"]==40 && tuned["max_uploads"]==4 && tuned["sequential"]==true,"Connection settings were not applied");
         require(tuned["tracker_status"].size()==1 && tuned["piece_count"].get<int>()>0 && tuned.contains("connections") && tuned["piece_map"].is_array(),"Torrent details are missing");
@@ -111,7 +110,7 @@ int main() {
         require(context->call({{"action","peers"},{"id","payload"}})["peers"].is_array(),"Peer list is missing");
         context->call({{"action","resume"},{"id","payload"}});
         context->call({{"action","connect_peer"},{"id","payload"},{"port",port}});
-        auto done=until(*context,"payload",[](json const& x){return x["state"]=="complete";},35,port);
+        auto done=until(*context,"payload",[](json const& x){return x["state"]=="complete";});
         auto downloaded=base/"download"/fs::u8path(torrent_name)/"selected.bin";
         auto expected=hash(seed_tree/"selected.bin");
         require(done.at("payload_complete").get<bool>() && hash(downloaded)==expected,"Final torrent payload hash mismatch");
@@ -133,7 +132,7 @@ int main() {
             Context bound(base/"bound-state",{{"bind","127.0.0.1"}});
             bound.call({{"action","add"},{"id","bound"},{"preview",true},{"source",seeding.at("magnet")}});
             bound.call({{"action","connect_peer"},{"id","bound"},{"port",port}});
-            until(bound,"bound",[](json const& x){return x["state"]=="preview";},35,port);
+            until(bound,"bound",[](json const& x){return x["state"]=="preview";});
             // Blocklist: a peer inside a blocked range is never used, so no metadata arrives.
             Context blocked(base/"blocked-state",{{"blocklist",json::array({json::array({"127.0.0.0","127.255.255.255"})})}});
             blocked.call({{"action","add"},{"id","blocked"},{"preview",true},{"source",seeding.at("magnet")}});
