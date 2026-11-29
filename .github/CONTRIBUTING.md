@@ -23,7 +23,7 @@ Contributions are licensed under MIT OR Apache-2.0, like the rest of the project
 
 ## Attribution policy (Strict)
 
-- **No AI co-authors or AI contributors**: Never add any AI coding assistant, model, or agent (such as Codex, Claude, Antigravity, Copilot, Gemini, ChatGPT, or Cursor) as a `Co-Authored-By` trailer, git commit author/committer, or listed contributor in commits, pull requests, code comments, changelogs, manifests, or documentation.
+- **Human authorship only**: Shahrukh Khalid is the author and maintainer. Never add a tool, model or automated agent as a `Co-Authored-By` trailer, git commit author/committer, or listed contributor in commits, pull requests, code comments, changelogs, manifests, or documentation.
 - All commits must carry only human authorship. Pull requests violating this rule are rejected by CI.
 
 ## Code of conduct
