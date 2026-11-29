@@ -28,12 +28,19 @@ struct Context {
     }
 };
 void require(bool condition, std::string const& message) { if (!condition) throw std::runtime_error(message); }
-template<class P> json until(Context& c, std::string const& id, P predicate, int seconds=35) {
-    auto end=std::chrono::steady_clock::now()+std::chrono::seconds(seconds); json last;
+// Waits for a torrent state. With a peer port, the peer is dialled again every few seconds while nothing is connected:
+// on a busy CI machine the first connection attempt is sometimes dropped and libtorrent does not retry it on its own.
+template<class P> json until(Context& c, std::string const& id, P predicate, int seconds=35, int peer_port=0) {
+    auto start=std::chrono::steady_clock::now(); auto end=start+std::chrono::seconds(seconds); json last;
+    auto next_dial=start+3s;
     do {
         last=c.call({{"action","status"},{"id",id}});
         if (last.value("state","")=="failed") throw std::runtime_error(last.dump());
         if (predicate(last)) return last;
+        if (peer_port>0 && std::chrono::steady_clock::now()>=next_dial) {
+            if (last.value("connections",0)==0) { try { c.call({{"action","connect_peer"},{"id",id},{"port",peer_port}}); } catch (std::exception const&) {} }
+            next_dial=std::chrono::steady_clock::now()+3s;
+        }
         std::this_thread::sleep_for(50ms);
     } while(std::chrono::steady_clock::now()<end);
     last.erase("metainfo");
@@ -83,13 +90,13 @@ int main() {
         context->call({{"action","remove"},{"id","preview"}});
         context->call({{"action","add"},{"id","magnet"},{"preview",true},{"source",seeding.at("magnet")}});
         context->call({{"action","connect_peer"},{"id","magnet"},{"port",port}});
-        auto magnet=until(*context,"magnet",[](json const& x){return x["state"]=="preview";});
+        auto magnet=until(*context,"magnet",[](json const& x){return x["state"]=="preview";},35,port);
         require(magnet.at("files").size()==2 && !magnet.at("payload_complete").get<bool>(),"Magnet metadata preview failed");
         context->call({{"action","remove"},{"id","magnet"}});
         context->call({{"action","add"},{"id","payload"},{"preview",false},{"metainfo",meta},{"destination",(base/"download").u8string()}, {"priorities",{7,0}},{"download_limit",256*1024}});
         context->call({{"action","resume"},{"id","payload"}});
         context->call({{"action","connect_peer"},{"id","payload"},{"port",port}});
-        auto partial=until(*context,"payload",[](json const& x){return x.at("received").get<long long>()>65536;});
+        auto partial=until(*context,"payload",[](json const& x){return x.at("received").get<long long>()>65536;},35,port);
         require(!partial.at("payload_complete").get<bool>(),"Partial torrent was completed early");
         context->call({{"action","pause"},{"id","payload"}});
         context.reset(); // Flush and persist, then create a fresh native session (actual application restart).
@@ -104,7 +111,7 @@ int main() {
         require(context->call({{"action","peers"},{"id","payload"}})["peers"].is_array(),"Peer list is missing");
         context->call({{"action","resume"},{"id","payload"}});
         context->call({{"action","connect_peer"},{"id","payload"},{"port",port}});
-        auto done=until(*context,"payload",[](json const& x){return x["state"]=="complete";});
+        auto done=until(*context,"payload",[](json const& x){return x["state"]=="complete";},35,port);
         auto downloaded=base/"download"/fs::u8path(torrent_name)/"selected.bin";
         auto expected=hash(seed_tree/"selected.bin");
         require(done.at("payload_complete").get<bool>() && hash(downloaded)==expected,"Final torrent payload hash mismatch");
@@ -126,7 +133,7 @@ int main() {
             Context bound(base/"bound-state",{{"bind","127.0.0.1"}});
             bound.call({{"action","add"},{"id","bound"},{"preview",true},{"source",seeding.at("magnet")}});
             bound.call({{"action","connect_peer"},{"id","bound"},{"port",port}});
-            until(bound,"bound",[](json const& x){return x["state"]=="preview";});
+            until(bound,"bound",[](json const& x){return x["state"]=="preview";},35,port);
             // Blocklist: a peer inside a blocked range is never used, so no metadata arrives.
             Context blocked(base/"blocked-state",{{"blocklist",json::array({json::array({"127.0.0.0","127.255.255.255"})})}});
             blocked.call({{"action","add"},{"id","blocked"},{"preview",true},{"source",seeding.at("magnet")}});
