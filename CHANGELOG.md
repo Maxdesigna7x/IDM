@@ -1,3 +1,13 @@
+## Unreleased
+
+- **Android: works as an external download manager.** Browsers that let you choose a download manager (Vivaldi,
+  Quetta and others) now list Nexonic, and their downloads open straight in the download window, keeping the cookies,
+  user agent and referrer the browser passes on. Web links opened with Nexonic still open in the built-in browser.
+- **Android in-app browser:** long-pressing a linked image now offers the link it opens, not just the picture;
+  Clear Browser Data now wipes the back history completely; and "Open in app" links follow the web page they name
+  for browsers instead of doing nothing.
+- **iPhone and iPad:** a step-by-step guide for signing and installing the release IPA, with troubleshooting.
+
 ## 0.36.3
 
 - **Android: in-app browser & activity reliability.** Keeps browser navigation history and screen state across
