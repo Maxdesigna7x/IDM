@@ -41,7 +41,7 @@ X, TikTok and 1,000+ sites on desktop and Android.
 | Ubuntu, Debian, Mint, Pop!_OS (.deb) and Fedora, openSUSE (.rpm) | [All Linux files](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest) · [Linux guide](docs/LINUX.md) |
 | **Android** 10+ (phones and tablets) | [NexonicDownloadManager-Android.apk](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicDownloadManager-Android.apk) |
 | Android, older 32-bit phones | [NexonicDownloadManager-Android-32bit.apk](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicDownloadManager-Android-32bit.apk) |
-| **iPhone and iPad** (iOS/iPadOS 17+, testing) | [Unsigned IPA](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicDownloadManager-iOS-unsigned.ipa) · [Signing and installation guide](ios/README.md) |
+| **iPhone and iPad** (iOS/iPadOS 17+, testing) | [Unsigned IPA](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicDownloadManager-iOS-unsigned.ipa) · [Signing and installation guide](ios/README.md#install-the-release-ipa) |
 | Chrome, Edge, Brave, Opera extension | [NexonicExtension-Chrome.zip](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicExtension-Chrome.zip) |
 | Firefox add-on | [NexonicAddon-Firefox.xpi](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicAddon-Firefox.xpi) |
 
