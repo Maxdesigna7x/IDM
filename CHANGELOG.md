@@ -1,4 +1,4 @@
-## Unreleased
+## 0.36.4
 
 - **Android: works as an external download manager.** Browsers that let you choose a download manager (Vivaldi,
   Quetta and others) now list Nexonic, and their downloads open straight in the download window, keeping the cookies,
