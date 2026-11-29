@@ -84,6 +84,16 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- Browsers with an external download manager setting (Vivaldi, Quetta and others) hand downloads over as
+                 typed web links. Untyped links still open in the built-in browser. -->
+            <intent-filter android:label="@string/share_download">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
         </activity>
 
         <service
