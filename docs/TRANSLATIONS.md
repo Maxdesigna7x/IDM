@@ -17,6 +17,7 @@ extension can also be shown in:
 | ru    | Russian               | Reviewed                                           |
 | tr    | Turkish               | Reviewed                                           |
 | ur    | Urdu                  | Reviewed (right-to-left)                           |
+| vi    | Vietnamese            | Reviewed                                           |
 | zh-cn | Chinese (Simplified)  | Reviewed                                           |
 | zh-tw | Chinese (Traditional) | Reviewed                                           |
 

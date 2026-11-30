@@ -120,7 +120,7 @@ public static class L
         new("ug", "ئۇيغۇرچە", true, false),
         new("uk", "Українська", false, false),
         new("uz", "Oʻzbek", false, false),
-        new("vi", "Tiếng Việt", false, false),
+        new("vi", "Tiếng Việt", false, true),
         new("xh", "isiXhosa", false, false),
         new("yi", "ייִדיש", true, false),
         new("yo", "Yorùbá", false, false),

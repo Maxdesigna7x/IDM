@@ -16,7 +16,7 @@ final class LocalizationTests: XCTestCase {
         let english = try table("en")
         XCTAssertGreaterThan(english.count, 100)
         for (key, value) in english { XCTAssertEqual(key, value) }
-        let reviewed: Set<String> = ["ar", "de", "es", "fr", "hi", "id", "ja", "ko", "pt", "ru", "tr", "ur", "zh-Hans", "zh-Hant"]
+        let reviewed: Set<String> = ["ar", "de", "es", "fr", "hi", "id", "ja", "ko", "pt", "ru", "tr", "ur", "vi", "zh-Hans", "zh-Hant"]
         let codes = try FileManager.default.contentsOfDirectory(atPath: root.path)
             .filter { $0.hasSuffix(".lproj") && $0 != "en.lproj" }.map { String($0.dropLast(6)) }
         XCTAssertTrue(reviewed.isSubset(of: Set(codes)))
