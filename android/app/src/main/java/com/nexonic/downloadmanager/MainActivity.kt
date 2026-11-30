@@ -19,6 +19,7 @@ import com.nexonic.downloadmanager.browser.Browser
 import com.nexonic.downloadmanager.browser.BrowserRules
 import com.nexonic.downloadmanager.browser.Offer
 import com.nexonic.downloadmanager.core.Links
+import com.nexonic.downloadmanager.core.Playlists
 import com.nexonic.downloadmanager.data.Downloads
 import com.nexonic.downloadmanager.core.AppLanguage
 import com.nexonic.downloadmanager.service.Notifier
@@ -186,6 +187,13 @@ class MainActivity : ComponentActivity() {
                 )
                 if (isTorrentUri) {
                     ui.tab = Tab.DOWNLOADS; ui.addTorrent = u; intent.action = null; return
+                }
+                // A download handed over by a browser that uses Nexonic as its download manager (a typed web link).
+                val handoff = ShareActivity.handoffOffer(intent)
+                if (handoff != null) {
+                    if (Playlists.isPlaylist(handoff.url)) { ui.tab = Tab.DOWNLOADS; ui.addText = handoff.url }
+                    else { ui.tab = Tab.DOWNLOADS; ui.addOffer = handoff }
+                    intent.action = null; return
                 }
                 val shared = u?.let { Links.fromNexonicLink(it) }.orEmpty()
                 if (shared.isNotEmpty()) { ui.tab = Tab.DOWNLOADS; ui.addText = shared.joinToString("\n") }  // a QR code from the desktop app

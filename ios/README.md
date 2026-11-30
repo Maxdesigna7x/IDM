@@ -35,6 +35,23 @@ Windows apps' rules for file names, categories, links and batch patterns (`mac/S
 - Streaming video (HLS `.m3u8`, DASH) and site video extraction (the desktop video engine) are not available on iOS.
   Copy-protected video is never supported.
 
+## Install the release IPA
+
+The release file `NexonicDownloadManager-iOS-unsigned.ipa` is **not signed**, so tapping it or opening it on the iPhone
+does nothing. It has to be signed with your own Apple ID first:
+
+1. On a Mac or PC, install a sideloading tool that signs with your Apple ID (for example Sideloadly or AltStore), or
+   build from source with Xcode (below).
+2. Connect the iPhone or iPad with a cable, trust the computer, and sign and install the IPA with your Apple ID.
+3. **Settings › Privacy & Security › Developer Mode**: turn it on and restart (iOS 16 and later).
+4. **Settings › General › VPN & Device Management**: tap your Apple ID and **Trust** it.
+
+A free Apple ID signs for 7 days; after that the app stops opening until it is signed again. If the app installs but
+the Share extension is missing, the signing tool dropped the App Group: sign it again with the extension included.
+
+**Still not working?** Please open an issue with your iPhone or iPad model, iOS version, how you installed it, and
+the exact message you see (a screenshot helps).
+
 ## Build
 
 Needs Xcode 16 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). The Xcode project is

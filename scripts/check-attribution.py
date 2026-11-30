@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Verify no AI co-authors, AI contributors, or outside attribution strings appear in commits or files."""
+"""Verify that only people (the maintainer and real contributors) are credited in commits and files.
+
+Real contributors may author commits under their own GitHub account. Automated accounts may author or commit only when
+they are on the allowlist below, co-author trailers must name the allowlist or a person's GitHub account, and commit
+messages may not carry a "generated with/by" credit line.
+"""
 import os
 import re
 import subprocess
@@ -8,22 +13,40 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Check files (excluding .git, build outputs, caches, and .github/scripts policy docs)
-OUTSIDE_NAMES = re.compile(r"(?:cl[a]ude|anthr[o]pic)", re.IGNORECASE)
-COAUTHOR_AI = re.compile(
-    r"^(?:co-authored-by|authored-by|signed-off-by)\s*:.*?\b("
-    r"codex|antigravity|anti-gravity|copilot|cursor|chatgpt|openai|gemini|ai\b|bot\b|cl[a]ude|anthr[o]pic"
-    r")\b",
-    re.IGNORECASE | re.MULTILINE,
-)
-GENERATED_AI = re.compile(
-    r"(?:generated|authored|written|created|assisted)\s+(?:with|by)\s+(?:"
-    r"codex|antigravity|anti-gravity|copilot|cursor|chatgpt|openai|gemini|cl[a]ude|anthr[o]pic"
-    r")\b",
-    re.IGNORECASE,
-)
+# The maintainer, the company and the only automated accounts allowed to author or commit.
+ALLOWED = {
+    "90670731+shahrukhalid@users.noreply.github.com",  # Shahrukh Khalid, maintainer
+    "info@nexonictechnologies.com",  # Nexonic Technologies
+    "noreply@github.com",  # commits made in the GitHub web interface
+    "49699333+dependabot[bot]@users.noreply.github.com",  # dependency updates
+    "41898699+github-actions[bot]@users.noreply.github.com",  # release workflows
+}
 
-SKIP_DIRS = {".git", ".github", ".gradle", ".native-cache", ".ffmpeg-cache", ".tools-cache", "build", "out", "node_modules"}
+TRAILER = re.compile(r"^(?:co-authored-by|authored-by|signed-off-by)\s*:\s*(.*)$", re.IGNORECASE | re.MULTILINE)
+EMAIL = re.compile(r"<([^<>\s]+@[^<>\s]+)>")
+GENERATED = re.compile(r"(?:generated|authored|written|created|assisted)\s+(?:with|by)\s+\[", re.IGNORECASE)
+
+SKIP_DIRS = {".git", ".gradle", ".native-cache", ".ffmpeg-cache", ".tools-cache", "build", "out", "node_modules"}
+
+
+def is_automated(identity):
+    return "bot" in identity.lower()
+
+
+def is_person(email):
+    """A person's own GitHub account (its private no-reply address), not an automated one."""
+    email = email.lower()
+    return email.endswith("@users.noreply.github.com") and not is_automated(email)
+
+
+def outside_trailers(text):
+    bad = []
+    for m in TRAILER.finditer(text):
+        e = EMAIL.search(m.group(1))
+        email = e.group(1).lower() if e else ""
+        if email not in ALLOWED and not is_person(email):
+            bad.append(m.group(0).strip())
+    return bad
 
 
 def check_files():
@@ -41,24 +64,18 @@ def check_files():
             if b"\x00" in data[:4096]:
                 continue
             text = data.decode("utf-8", errors="ignore")
-            rel = p.relative_to(ROOT)
-            if OUTSIDE_NAMES.search(text):
-                errors.append(f"{rel}: contains forbidden outside AI name")
-            if p.name != "AGENTS.md" and (COAUTHOR_AI.search(text) or GENERATED_AI.search(text)):
-                errors.append(f"{rel}: contains forbidden AI attribution or co-author line")
+            if outside_trailers(text):
+                errors.append(f"{p.relative_to(ROOT)}: contains a co-author line for someone outside the project")
     return errors
 
 
 def check_commits():
     errors = []
     base = os.environ.get("GITHUB_BASE_REF")
-    rev_range = f"origin/{base}..HEAD" if base else None
-    if not rev_range:
-        # Check the unpushed or latest commits safely without failing on historical tags unless checked explicitly.
-        rev_range = "origin/main..HEAD"
+    rev_range = f"origin/{base}..HEAD" if base else "origin/main..HEAD"
     try:
         res = subprocess.run(
-            ["git", "-C", str(ROOT), "log", rev_range, "--format=%H%x00%an <%ae>%n%B%x1e"],
+            ["git", "-C", str(ROOT), "log", rev_range, "--format=%H%x00%ae%x00%ce%x00%B%x1e"],
             capture_output=True, text=True, check=False,
         )
     except OSError:
@@ -67,11 +84,14 @@ def check_commits():
         return errors
     for rec in res.stdout.split("\x1e"):
         rec = rec.strip()
-        if not rec or "\x00" not in rec:
+        if rec.count("\x00") < 3:
             continue
-        sha, body = rec.split("\x00", 1)
-        if COAUTHOR_AI.search(body) or GENERATED_AI.search(body) or OUTSIDE_NAMES.search(body):
-            errors.append(f"commit {sha[:8]}: contains forbidden AI co-author or attribution")
+        sha, author, committer, body = rec.split("\x00", 3)
+        for who in (author.lower(), committer.lower()):
+            if who not in ALLOWED and is_automated(who):
+                errors.append(f"commit {sha[:8]}: {who} is an automated account outside the project")
+        if outside_trailers(body) or GENERATED.search(body):
+            errors.append(f"commit {sha[:8]}: credits someone outside the project")
     return errors
 
 

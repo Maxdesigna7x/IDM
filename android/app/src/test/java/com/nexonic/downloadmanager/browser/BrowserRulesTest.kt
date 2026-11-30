@@ -13,6 +13,7 @@ class BrowserRulesTest {
         assertEquals(BrowserRules.LinkAction.MAGNET, BrowserRules.classifyNavigation("magnet:?xt=urn:btih:1234"))
         assertEquals(BrowserRules.LinkAction.NEXONIC, BrowserRules.classifyNavigation("nexonic://add?url=https%3A%2F%2Fa.com%2Fx.zip"))
         assertEquals(BrowserRules.LinkAction.IGNORE, BrowserRules.classifyNavigation("javascript:alert(1)"))
+        assertEquals(BrowserRules.LinkAction.INTENT, BrowserRules.classifyNavigation("intent://scan/#Intent;scheme=zxing;end"))
         assertEquals(BrowserRules.LinkAction.IGNORE, BrowserRules.classifyNavigation("tel:+1234567"))
     }
 
@@ -46,5 +47,16 @@ class BrowserRulesTest {
         val audioM4a = DownloadItem(id = 2L, url = "https://v.test/b", fileName = "song.m4a", videoFormat = "ba[ext=m4a]/ba/b", videoExt = "m4a", videoAudio = true)
         assertFalse(DownloadItem.fromJson(originalMkv.toJson()).videoAudio)
         assertTrue(DownloadItem.fromJson(audioM4a.toJson()).videoAudio)
+    }
+
+    @Test
+    fun intentLinksFollowOnlyTheirWebFallback() {
+        assertEquals(
+            "https://example.org/app?id=1",
+            BrowserRules.intentFallback("intent://open/#Intent;scheme=demo;package=org.example;S.browser_fallback_url=https%3A%2F%2Fexample.org%2Fapp%3Fid%3D1;end"),
+        )
+        assertEquals(null, BrowserRules.intentFallback("intent://open/#Intent;scheme=demo;package=org.example;end"))
+        assertEquals(null, BrowserRules.intentFallback("intent://open/#Intent;S.browser_fallback_url=javascript%3Aalert(1);end"))
+        assertEquals(null, BrowserRules.intentFallback("intent://open/"))
     }
 }

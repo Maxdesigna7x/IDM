@@ -79,6 +79,12 @@ int main() {
         auto preview=context->call({{"action","add"},{"id","preview"},{"preview",true},{"metainfo",meta}});
         require(!preview.at("payload_complete").get<bool>(),"Metadata was incorrectly completed as content");
         require(preview.at("files").size()==2,"File preview is incomplete");
+        // The order of files inside the torrent follows the file system's directory listing, which differs between
+        // machines, so look up which index holds the file to download instead of assuming it is the first one.
+        auto ends_with=[](std::string const& text, std::string const& tail){ return text.size()>=tail.size() && text.compare(text.size()-tail.size(),tail.size(),tail)==0; };
+        int const selected=ends_with(preview["files"][0].value("path",std::string()),"selected.bin")?0:1;
+        require(ends_with(preview["files"][selected].value("path",std::string()),"selected.bin"),"File preview has no selected.bin");
+        auto const priorities=selected==0?json::array({7,0}):json::array({0,7});
         context->call({{"action","resume"},{"id","preview"}},false);
         context->call({{"action","remove"},{"id","preview"}});
         context->call({{"action","add"},{"id","magnet"},{"preview",true},{"source",seeding.at("magnet")}});
@@ -86,7 +92,7 @@ int main() {
         auto magnet=until(*context,"magnet",[](json const& x){return x["state"]=="preview";});
         require(magnet.at("files").size()==2 && !magnet.at("payload_complete").get<bool>(),"Magnet metadata preview failed");
         context->call({{"action","remove"},{"id","magnet"}});
-        context->call({{"action","add"},{"id","payload"},{"preview",false},{"metainfo",meta},{"destination",(base/"download").u8string()}, {"priorities",{7,0}},{"download_limit",256*1024}});
+        context->call({{"action","add"},{"id","payload"},{"preview",false},{"metainfo",meta},{"destination",(base/"download").u8string()}, {"priorities",priorities},{"download_limit",256*1024}});
         context->call({{"action","resume"},{"id","payload"}});
         context->call({{"action","connect_peer"},{"id","payload"},{"port",port}});
         auto partial=until(*context,"payload",[](json const& x){return x.at("received").get<long long>()>65536;});
@@ -96,7 +102,7 @@ int main() {
         require(fs::exists(base/"download-state"/"torrent-payload.resume"),"Native checkpoint missing");
         context=std::make_unique<Context>(base/"download-state");
         auto restored=context->call({{"action","restore"},{"id","payload"}});
-        require(restored["files"][0]["priority"]==7 && restored["files"][1]["priority"]==0,"Priorities lost after restart");
+        require(restored["files"][selected]["priority"]==7 && restored["files"][1-selected]["priority"]==0,"Priorities lost after restart");
         auto tuned=context->call({{"action","configure"},{"id","payload"},{"download_limit",0},{"trackers",{"http://127.0.0.1:9/announce"}},{"max_connections",40},{"max_uploads",4},{"sequential",true}});
         require(tuned["max_connections"]==40 && tuned["max_uploads"]==4 && tuned["sequential"]==true,"Connection settings were not applied");
         require(tuned["tracker_status"].size()==1 && tuned["piece_count"].get<int>()>0 && tuned.contains("connections") && tuned["piece_map"].is_array(),"Torrent details are missing");
@@ -109,7 +115,8 @@ int main() {
         auto expected=hash(seed_tree/"selected.bin");
         require(done.at("payload_complete").get<bool>() && hash(downloaded)==expected,"Final torrent payload hash mismatch");
         require(done["sha256"][torrent_name+"/selected.bin"]==expected,"Native final integrity report mismatch");
-        require(done["received"]==4*1024*1024,"Wrong selected payload progress");
+        // Count the selected file itself: when the skipped file shares a piece with it, that piece is fetched as well.
+        require(done["files"][selected]["received"]==4*1024*1024 && done["received"].get<long long>()>=4*1024*1024,"Wrong selected payload progress");
         require(done["trackers"].size()==1,"Tracker changes were lost");
         require(done["pieces_done"].get<int>()>0 && done["max_connections"]==40,"Piece counts or connection settings are missing");
         context->call({{"action","reannounce"},{"id","payload"}});

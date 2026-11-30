@@ -41,7 +41,7 @@ data class Offer(
 
 /** Pure navigation and detection rules for [Browser], separated so they can be unit-tested on the JVM. */
 internal object BrowserRules {
-    enum class LinkAction { ALLOW_WEB, MAGNET, NEXONIC, IGNORE }
+    enum class LinkAction { ALLOW_WEB, MAGNET, NEXONIC, INTENT, IGNORE }
 
     fun classifyNavigation(url: String): LinkAction {
         val trimmed = url.trim()
@@ -50,8 +50,22 @@ internal object BrowserRules {
             (scheme == "http" || scheme == "https") && Links.isWebLink(trimmed) -> LinkAction.ALLOW_WEB
             trimmed.startsWith("magnet:?", ignoreCase = true) -> LinkAction.MAGNET
             scheme == "nexonic" -> LinkAction.NEXONIC
+            scheme == "intent" -> LinkAction.INTENT
             else -> LinkAction.IGNORE
         }
+    }
+
+    /**
+     * The web page an `intent:` link names for browsers (`S.browser_fallback_url`), such as the store or site page an
+     * "Open in app" button falls back to. Null when there is none or it is not a web link.
+     */
+    fun intentFallback(url: String): String? {
+        val fragment = url.substringAfter("#Intent;", "").substringBefore(";end")
+        if (fragment.isEmpty()) return null
+        val raw = fragment.split(';').firstOrNull { it.startsWith("S.browser_fallback_url=") }
+            ?.substringAfter('=') ?: return null
+        val decoded = runCatching { java.net.URLDecoder.decode(raw, "UTF-8") }.getOrNull() ?: return null
+        return decoded.takeIf { Links.isWebLink(it) }
     }
 
     fun isTorrentDownload(url: String, mime: String?): Boolean {
@@ -100,6 +114,7 @@ class Browser(
     @Volatile private var navGen = 0L
     private var lastPageKey = ""
     @Volatile private var destroyed = false
+    private var clearHistoryOnBlank = false
 
     @SuppressLint("SetJavaScriptEnabled")
     val view: WebView = WebView(context).apply {
@@ -127,6 +142,11 @@ class Browser(
                         if (links.isNotEmpty()) onNexonic(links)
                         true
                     }
+                    BrowserRules.LinkAction.INTENT -> {
+                        // "Open in app" links: follow the web page they name for browsers, if any.
+                        BrowserRules.intentFallback(raw)?.let { fallback -> view.post { if (!destroyed) view.loadUrl(fallback) } }
+                        true
+                    }
                     BrowserRules.LinkAction.IGNORE -> true
                 }
             }
@@ -143,6 +163,8 @@ class Browser(
 
             override fun onPageFinished(view: WebView, u: String) {
                 val blank = u.equals("about:blank", ignoreCase = true)
+                // Clear Browser Data: the history can only be wiped once the blank page is the current entry.
+                if (blank && clearHistoryOnBlank) { clearHistoryOnBlank = false; view.clearHistory() }
                 lastPageKey = if (blank) "" else BrowserRules.pageKey(u)
                 this@Browser.url.value = if (blank) "" else u
                 this@Browser.title.value = if (blank) "" else view.title.orEmpty()
@@ -199,7 +221,18 @@ class Browser(
             val hit = hitTestResult
             val target = hit.extra
             when (hit.type) {
-                WebView.HitTestResult.SRC_ANCHOR_TYPE, WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE, WebView.HitTestResult.IMAGE_TYPE -> {
+                WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE -> {
+                    // A linked image: the hit test only gives the image, so ask the page for the link it opens.
+                    val reply = Handler(Looper.getMainLooper()) { msg ->
+                        val href = msg.data?.getString("url")?.takeIf { Links.isWebLink(it) }
+                        val link = href ?: target?.takeIf { Links.isWebLink(it) }
+                        if (link != null && !destroyed) onLongPress(offerFor(link), href == null)
+                        true
+                    }
+                    requestFocusNodeHref(reply.obtainMessage())
+                    target != null
+                }
+                WebView.HitTestResult.SRC_ANCHOR_TYPE, WebView.HitTestResult.IMAGE_TYPE -> {
                     if (target != null && Links.isWebLink(target)) {
                         onLongPress(offerFor(target), hit.type == WebView.HitTestResult.IMAGE_TYPE)
                         true
@@ -342,6 +375,7 @@ class Browser(
         url.value = ""
         main.removeCallbacksAndMessages(null)
         if (!destroyed) {
+            clearHistoryOnBlank = true
             view.stopLoading()
             view.loadUrl("about:blank")
         }

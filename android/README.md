@@ -8,6 +8,7 @@ Native Android app (Kotlin, Jetpack Compose), Android 10 or later. Same download
 - **Pause and resume**, also after the app or the phone restarts. A file that changed on the server is downloaded again instead of mixed up. Expired links can be refreshed.
 - **Built-in browser** with an address bar, back/forward and search. Downloads started on a page open the download window (name, size, type, whether it can resume). Long-press a link or image to download it. **Found on this page** lists the videos, music and files on the page, with their quality labels when the page names them.
 - **Share from any browser:** in Chrome or another app, *Share → Download with Nexonic*. Web links can also be opened with Nexonic.
+- **External download manager:** in browsers that let you choose one (Vivaldi, Quetta and others), pick Nexonic and their downloads open in the Nexonic download window, with the page's cookies and referrer when the browser passes them.
 - **Queues:** several downloads at a time (1–6), others wait their turn. *Later* keeps a download for the scheduler or *Start all*.
 - **Scheduler:** start downloads kept for later at a set time every day.
 - **Background downloads** with a progress notification and *Pause all*; a notification when each file is done.
