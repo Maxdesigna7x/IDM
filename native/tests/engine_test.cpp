@@ -115,7 +115,8 @@ int main() {
         auto expected=hash(seed_tree/"selected.bin");
         require(done.at("payload_complete").get<bool>() && hash(downloaded)==expected,"Final torrent payload hash mismatch");
         require(done["sha256"][torrent_name+"/selected.bin"]==expected,"Native final integrity report mismatch");
-        require(done["received"]==4*1024*1024,"Wrong selected payload progress");
+        // Count the selected file itself: when the skipped file shares a piece with it, that piece is fetched as well.
+        require(done["files"][selected]["received"]==4*1024*1024 && done["received"].get<long long>()>=4*1024*1024,"Wrong selected payload progress");
         require(done["trackers"].size()==1,"Tracker changes were lost");
         require(done["pieces_done"].get<int>()>0 && done["max_connections"]==40,"Piece counts or connection settings are missing");
         context->call({{"action","reannounce"},{"id","payload"}});
