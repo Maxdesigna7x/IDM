@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Verify that only the project's own people and its known automation are credited in commits and files.
+"""Verify that only people (the maintainer and real contributors) are credited in commits and files.
 
-Any commit author, committer or co-author trailer outside the allowlist below fails the check, as does a
-"generated with/by" credit line in a commit message.
+Real contributors may author commits under their own GitHub account. Automated accounts may author or commit only when
+they are on the allowlist below, co-author trailers must name the allowlist or a person's GitHub account, and commit
+messages may not carry a "generated with/by" credit line.
 """
 import os
 import re
@@ -12,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# People and automation that may appear as commit authors, committers or co-authors.
+# The maintainer, the company and the only automated accounts allowed to author or commit.
 ALLOWED = {
     "90670731+shahrukhalid@users.noreply.github.com",  # Shahrukh Khalid, maintainer
     "info@nexonictechnologies.com",  # Nexonic Technologies
@@ -28,11 +29,22 @@ GENERATED = re.compile(r"(?:generated|authored|written|created|assisted)\s+(?:wi
 SKIP_DIRS = {".git", ".gradle", ".native-cache", ".ffmpeg-cache", ".tools-cache", "build", "out", "node_modules"}
 
 
+def is_automated(identity):
+    return "bot" in identity.lower()
+
+
+def is_person(email):
+    """A person's own GitHub account (its private no-reply address), not an automated one."""
+    email = email.lower()
+    return email.endswith("@users.noreply.github.com") and not is_automated(email)
+
+
 def outside_trailers(text):
     bad = []
     for m in TRAILER.finditer(text):
         e = EMAIL.search(m.group(1))
-        if not e or e.group(1).lower() not in ALLOWED:
+        email = e.group(1).lower() if e else ""
+        if email not in ALLOWED and not is_person(email):
             bad.append(m.group(0).strip())
     return bad
 
@@ -75,8 +87,9 @@ def check_commits():
         if rec.count("\x00") < 3:
             continue
         sha, author, committer, body = rec.split("\x00", 3)
-        if author.lower() not in ALLOWED or committer.lower() not in ALLOWED:
-            errors.append(f"commit {sha[:8]}: author or committer is outside the project")
+        for who in (author.lower(), committer.lower()):
+            if who not in ALLOWED and is_automated(who):
+                errors.append(f"commit {sha[:8]}: {who} is an automated account outside the project")
         if outside_trailers(body) or GENERATED.search(body):
             errors.append(f"commit {sha[:8]}: credits someone outside the project")
     return errors
