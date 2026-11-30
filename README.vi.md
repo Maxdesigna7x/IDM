@@ -41,7 +41,7 @@ X, TikTok và hơn 1.000 trang web trên máy tính và Android.
 | Ubuntu, Debian, Mint, Pop!_OS (.deb) và Fedora, openSUSE (.rpm) | [Tất cả tệp Linux](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest) · [Hướng dẫn Linux](docs/LINUX.md) |
 | **Android** 10+ (điện thoại và máy tính bảng) | [NexonicDownloadManager-Android.apk](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicDownloadManager-Android.apk) |
 | Android, điện thoại 32-bit đời cũ | [NexonicDownloadManager-Android-32bit.apk](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicDownloadManager-Android-32bit.apk) |
-| **iPhone và iPad** (iOS/iPadOS 17+, thử nghiệm) | [IPA chưa ký](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicDownloadManager-iOS-unsigned.ipa) · [Hướng dẫn ký và cài đặt](ios/README.md) |
+| **iPhone và iPad** (iOS/iPadOS 17+, thử nghiệm) | [IPA chưa ký](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicDownloadManager-iOS-unsigned.ipa) · [Hướng dẫn ký và cài đặt](ios/README.md#install-the-release-ipa) |
 | Tiện ích mở rộng cho Chrome, Edge, Brave, Opera | [NexonicExtension-Chrome.zip](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicExtension-Chrome.zip) |
 | Tiện ích Firefox | [NexonicAddon-Firefox.xpi](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicAddon-Firefox.xpi) |
 
@@ -94,6 +94,7 @@ Dùng AppImage cho kiến trúc của bạn hoặc cài `.deb` hay `.rpm` của 
 2. Nếu Android hỏi, hãy cho phép trình duyệt hoặc ứng dụng Tệp của bạn **cài đặt ứng dụng không rõ nguồn gốc**, rồi chạm **Install**.
 3. Mở Nexonic và cho phép thông báo, để việc tải xuống tiếp tục chạy khi màn hình tắt.
 4. Để tải xuống từ Chrome hoặc trình duyệt khác: **Share → Download with Nexonic**. Hoặc duyệt web bằng trình duyệt tích hợp của Nexonic.
+   Trong Vivaldi, Quetta hoặc trình duyệt khác cho phép chọn trình quản lý tải xuống, hãy chọn Nexonic.
 
 Bản cập nhật cài đè lên phiên bản cũ; danh sách tải xuống của bạn được giữ lại.
 
