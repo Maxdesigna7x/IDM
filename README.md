@@ -94,6 +94,7 @@ Use the AppImage for your architecture or install the distribution's `.deb` or `
 2. If Android asks, allow your browser or Files app to **install unknown apps**, then tap **Install**.
 3. Open Nexonic and allow notifications, so downloads keep running with the screen off.
 4. To download from Chrome or another browser: **Share → Download with Nexonic**. Or browse with Nexonic's built-in browser.
+   In Vivaldi, Quetta or another browser that lets you choose a download manager, pick Nexonic.
 
 Updates install over the old version; your downloads list is kept.
 
