@@ -104,7 +104,10 @@ public sealed class Transfer : IDownloader
         {
             Record.Status = DownloadStatus.Probing;
             Record.Error = null;
+            Record.RetryAt = null;
             Notify(true);
+            if (origin.Scheme is not ("http" or "https"))
+                throw new InvalidOperationException("Only http and https links can be downloaded (FTP isn't supported yet)");
             // Debrid (Options → Debrid): a fresh direct link each time, so resuming never uses an expired one.
             if (Debrid.Applies(Record.Url))
             {
@@ -112,6 +115,7 @@ public sealed class Transfer : IDownloader
                 viaDebrid = true;
             }
             await ProbeAsync(ct);
+            Record.AutoRetries = null;  // the server answers again: the next problem waits only a short time
             if (!viaDebrid && Record.AcceptsRanges && Record.Size is > 0 && Record.Mirrors is { Count: > 0 })
                 pool = new MirrorPool(origin, await VerifyMirrorsAsync(ct));
             Record.Status = DownloadStatus.Downloading;
@@ -120,6 +124,16 @@ public sealed class Transfer : IDownloader
             if (SingleFile) Finish(); else Join();
         }
         catch (Exception) when (ct.IsCancellationRequested) { /* paused or removed */ }
+        catch (LinkExpiredException e)
+        {
+            // The address stopped working part-way: keep everything and wait for a fresh link (Refresh Link, or the
+            // same file clicked again in the browser, which continues it).
+            AutoRetry.Clear(Record);
+            Record.AwaitingRefresh = true;
+            Record.Status = DownloadStatus.Paused;
+            Record.Error = e.Message;
+            Notify(true);
+        }
         catch (Exception e)
         {
             if (e is FileChangedException)
@@ -129,10 +143,32 @@ public sealed class Transfer : IDownloader
                 Record.Validator = null;
                 DeleteTemporaryFiles(Record);
             }
+            var reason = AutoRetry.Describe(e);
+            if (AutoRetry.IsTemporary(e))
+            {
+                AutoRetry.Plan(Record, DateTime.UtcNow);
+                Record.Error = AutoRetry.WaitingMessage(reason, !Record.AcceptsRanges);
+            }
+            else
+            {
+                AutoRetry.Clear(Record);
+                Record.Error = reason;
+            }
             Record.Status = DownloadStatus.Failed;
-            Record.Error = e.Message;
             Notify(true);
         }
+        finally
+        {
+            DiskSpace.Release(Record.Id);
+        }
+    }
+
+    /// <summary>A Last-Modified date (an ETag is quoted).</summary>
+    static bool IsDate(string? validator) => !string.IsNullOrEmpty(validator) && !validator.StartsWith('"') && !validator.StartsWith("W/");
+
+    bool HasProgress()
+    {
+        lock (Record.Segments) return Record.Segments.Any(s => s.Written > 0);
     }
 
     Task<HttpResponseMessage> SendAsync(string? range, CancellationToken ct, string? ifRange = null, Uri? from = null) =>
@@ -154,9 +190,8 @@ public sealed class Transfer : IDownloader
         var code = (int)res.StatusCode;
         if (code == 401) throw new InvalidOperationException("The server asks for a user name and password (use Properties → Login)");
         if (code == 407) throw new InvalidOperationException("The proxy asks for a user name and password (Options → Connection)");
-        if (code is 403 or 404 or 410 && Record.Segments.Count > 0)
-            throw new InvalidOperationException($"The link has expired (HTTP {code}). Use Refresh Link to continue from where it stopped");
-        if (!res.IsSuccessStatusCode) throw new InvalidOperationException($"The server answered HTTP {code}");
+        if (code is 403 or 404 or 410 && HasProgress()) throw new LinkExpiredException(code);
+        if (!res.IsSuccessStatusCode) throw new HttpRequestException($"The server answered HTTP {code}", null, res.StatusCode);
         long? size = null;
         var ranges = false;
         if (res.StatusCode == HttpStatusCode.PartialContent && res.Content.Headers.ContentRange?.Length is long total)
@@ -171,20 +206,38 @@ public sealed class Transfer : IDownloader
         if (FileNames.FromContentDisposition(cd) is { } name && Record.FileName == FileNames.FromUrl(Record.Url)) Record.FileName = name;
 
         // Resume only into the same file: same size and, when the server names its version, the same ETag/Last-Modified.
-        var canResume = Record.Segments.Count > 0 && ranges && Record.AcceptsRanges && size == Record.Size
-                        && Network.SameVersion(Record.Validator, validator);
+        var sameVersion = Network.SameVersion(Record.Validator, validator);
+        if (!sameVersion && Record.Segments.Count > 0 && ranges && size == Record.Size && IsDate(Record.Validator) && IsDate(validator))
+        {
+            // Some servers stamp every answer with the current time as Last-Modified. Ask once more a moment later: if
+            // the date moved again, it says nothing about the file, so only the size decides (and If-Range isn't used).
+            await Task.Delay(1100, ct);
+            using var again = await SendAsync("bytes=0-0", ct);
+            if (Network.Validator(again) is { } later && IsDate(later) && later != validator)
+            {
+                sameVersion = true;
+                validator = null;
+                Record.Validator = null;
+            }
+        }
+        var canResume = Record.Segments.Count > 0 && ranges && Record.AcceptsRanges && size == Record.Size && sameVersion;
         if (canResume && SingleFile && !File.Exists(Record.WorkFile)) canResume = false;  // the .nxpart file was deleted
         if (canResume && !SingleFile && !Directory.Exists(PartsFolder)) canResume = false;
         if (canResume && SingleFile)
         {
             // The last bytes written before the app stopped may not have reached the disk: fetch them again.
+            // Only what was flushed to the disk counts (older lists: everything but the last 256 KB of each part).
             lock (Record.Segments)
-                foreach (var s in Record.Segments) s.Written = Math.Max(0, s.Written - Math.Min(s.Written, ResumeOverlap));
+                foreach (var s in Record.Segments)
+                {
+                    s.Written = s.Durable is long d ? Math.Clamp(d, 0, s.Written) : Math.Max(0, s.Written - Math.Min(s.Written, ResumeOverlap));
+                    s.Durable = s.Written;
+                }
             if (Record.Size is long full)
             {
                 long have;
                 lock (Record.Segments) have = Record.Segments.Sum(s => s.Written);
-                if (DiskSpace.Problem(Path.GetDirectoryName(Record.WorkFile)!, full, have) is { } problem)
+                if (DiskSpace.Problem(Path.GetDirectoryName(Record.WorkFile)!, full, have, Record.Id) is { } problem)
                     throw new InvalidOperationException(problem);
             }
         }
@@ -203,18 +256,20 @@ public sealed class Transfer : IDownloader
             DeleteTemporaryFiles(Record);
             var folder = TargetFolder();
             Directory.CreateDirectory(folder);
-            if (size is long need && DiskSpace.Problem(folder, need) is { } problem) throw new InvalidOperationException(problem);
+            if (size is long need && DiskSpace.Problem(folder, need, 0, Record.Id) is { } problem) throw new InvalidOperationException(problem);
             var work = FileNames.Unique(Record.FileName + WorkSuffix, folder);
             using (var f = new FileStream(work, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite)) DiskSpace.MakeSparse(f);
             Record.WorkFile = work;
             Record.Size = size;
             Record.AcceptsRanges = ranges;
             Record.Validator = validator;
+            // The server's own hash of the whole file, when it gives one: checked when the download finishes.
+            if (string.IsNullOrWhiteSpace(Record.Checksum) && ServerHash.From(res) is { } hash) Record.Checksum = hash;
             lock (Record.Segments)
             {
                 Record.Segments = ranges
                     ? SegmentPlanner.Plan(size, governor.Allowed, options.MinSegment)
-                    : new() { new Segment { Id = 0, Start = 0, End = size is > 0 ? size.Value - 1 : -1 } };
+                    : new() { new Segment { Id = 0, Start = 0, End = size is > 0 ? size.Value - 1 : -1, Durable = 0 } };
             }
         }
     }
@@ -225,13 +280,22 @@ public sealed class Transfer : IDownloader
         // A part the server refuses (429/503) is not a failure: it waits and continues later, from where it stopped.
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(outer);
         var ct = stop.Token;
+        // Later downloads on the same drive count the space this one still needs.
+        if (Record.Size is long total && (Record.WorkFile is { } wf ? Path.GetDirectoryName(wf) : TargetFolder()) is { } where)
+        {
+            long have;
+            lock (Record.Segments) have = Record.Segments.Sum(s => s.Written);
+            DiskSpace.Reserve(Record.Id, where, total - have);
+        }
         var running = new Dictionary<Task, Segment>();
         var resting = new Dictionary<Segment, DateTime>();  // refused parts: not asked for again before the server's wait ends
         var lastQuietOpen = DateTime.MinValue;               // during a wait, at most one replacement per sample
+        using var durability = new Durability(this);
         while (true)
         {
             var now = DateTime.UtcNow;
             governor.Tick(now, running.Count);
+            durability.Tick();
             // While the server's wait runs, nothing grows, but a finished connection is still replaced as long as others are
             // being served: the server accepts that many, and idling them would only slow the download down.
             var quiet = now < governor.QuietUntil;
@@ -346,12 +410,14 @@ public sealed class Transfer : IDownloader
                     if (refusals > 20) throw new HttpRequestException($"The server stayed busy (HTTP {(int)res.StatusCode})");
                     continue;
                 }
-                if (!ok) throw new HttpRequestException($"HTTP {(int)res.StatusCode}");
+                if (!ok && !mirror && (int)res.StatusCode is 403 or 404 or 410 && HasProgress())
+                    throw new LinkExpiredException((int)res.StatusCode);  // a signed address that ran out: retrying can't help
+                if (!ok) throw new HttpRequestException($"HTTP {(int)res.StatusCode}", null, res.StatusCode);
                 if (res.StatusCode == HttpStatusCode.PartialContent && !Network.RangeMatches(res.Content.Headers.ContentRange, from, Record.Size))
                     throw new IOException("The server sent a different part of the file than asked for");
                 await using var body = await res.Content.ReadAsStreamAsync(ct);
                 await using var file = new FileStream(SingleFile ? Record.WorkFile! : PartPath(seg.Id), FileMode.OpenOrCreate,
-                    FileAccess.Write, FileShare.ReadWrite, 1 << 16, true);
+                    FileAccess.Write, FileShare.ReadWrite, 1, true);  // unbuffered: every write reaches the system at once
                 if (SingleFile)
                 {
                     // Every range writes its own place in the one file; only a download without ranges starts it over.
@@ -400,7 +466,9 @@ public sealed class Transfer : IDownloader
                 catch (Exception e) when (e is not OperationCanceledException and not RefusedException) { srcFailed = true; throw; }
                 finally { pool?.Done(src, seg.Written - writtenBefore, DateTime.UtcNow - started, srcFailed); }
             }
-            catch (Exception e) when (e is not FileChangedException and not RefusedException && !ct.IsCancellationRequested
+            catch (Exception e) when (e is not FileChangedException and not RefusedException and not LinkExpiredException
+                                      && !ct.IsCancellationRequested && !AutoRetry.IsDiskFull(e)
+                                      && !(e is HttpRequestException { StatusCode: { } sc } && !AutoRetry.IsTemporaryStatus((int)sc))
                                       && (attempt < options.Retries || (Record.AcceptsRanges && seg.Written > writtenAtStart)))
             {
                 await Task.Delay(TimeSpan.FromSeconds(Math.Min(30, Math.Pow(2, attempt - 1))), ct);
@@ -448,6 +516,45 @@ public sealed class Transfer : IDownloader
     /// <summary>The in-progress file's name ends with this until the download is complete.</summary>
     public const string WorkSuffix = ".nxpart";
     const long ResumeOverlap = 256 * 1024;
+    static readonly TimeSpan DurableEvery = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Written counts what was handed to the system; Durable what is surely on the disk. Every few seconds, one flush of
+    /// the whole file (in the background, so no connection waits) makes everything written before it durable, so a
+    /// power cut can never leave unwritten bytes counted as done. A download that finishes sooner never waits for it.
+    /// </summary>
+    sealed class Durability(Transfer t) : IDisposable
+    {
+        DateTime last = DateTime.UtcNow;
+        Task? running;
+        FileStream? handle;
+
+        public void Tick()
+        {
+            if (!t.SingleFile || !t.Record.AcceptsRanges || running is { IsCompleted: false } || DateTime.UtcNow - last < DurableEvery) return;
+            last = DateTime.UtcNow;
+            List<(Segment Seg, long Upto)> marks;
+            lock (t.Record.Segments) marks = t.Record.Segments.Select(s => (s, s.Written)).ToList();
+            running = Task.Run(() =>
+            {
+                try
+                {
+                    handle ??= new FileStream(t.Record.WorkFile!, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, 1);
+                    handle.Flush(true);
+                    lock (t.Record.Segments)
+                        foreach (var (seg, upto) in marks)
+                            if (seg.Durable is not long d || upto > d) seg.Durable = upto;
+                }
+                catch { /* not flushed: the older marks stay, resuming fetches a little more */ }
+            });
+        }
+
+        public void Dispose()
+        {
+            try { running?.Wait(TimeSpan.FromSeconds(30)); } catch { }
+            try { handle?.Dispose(); } catch { }
+        }
+    }
 
     /// <summary>Everything has arrived in the .nxpart file: check its size and give it its real name.</summary>
     void Finish()
@@ -466,11 +573,24 @@ public sealed class Transfer : IDownloader
             if (length > size) using (var f = new FileStream(work, FileMode.Open, FileAccess.Write, FileShare.ReadWrite)) f.SetLength(size);
         }
         var target = FileNames.Unique(Record.FileName, Path.GetDirectoryName(work)!);
-        File.Move(work, target);
+        // A virus scanner or indexer often holds a file that was just closed for a few seconds: wait for it.
+        for (var tries = 1; ; tries++)
+        {
+            try { File.Move(work, target); break; }
+            catch (IOException) when (tries < 30 && File.Exists(work) && cts?.IsCancellationRequested != true)
+            {
+                Thread.Sleep(1000);
+                target = FileNames.Unique(Record.FileName, Path.GetDirectoryName(work)!);
+            }
+        }
         Record.WorkFile = null;
         try { Directory.Delete(PartsFolder, true); } catch { }
         Complete(target);
     }
+
+    /// <summary>The address stopped working after part of the file arrived (a signed link that expired).</summary>
+    sealed class LinkExpiredException(int code) : Exception(
+        $"The link has expired (HTTP {code}). Open the page in your browser and click the download again, or use Refresh Link: it continues from where it stopped");
 
     sealed class FileChangedException() : Exception(
         "The file changed on the server since this download started. Resume to download the new version from the start");
@@ -528,6 +648,7 @@ public sealed class Transfer : IDownloader
         Record.FileName = Path.GetFileName(target);
         Record.Status = DownloadStatus.Finished;
         Record.Finished = DateTime.Now;
+        AutoRetry.Clear(Record);
         Notify(true);
         http.Dispose();
     }
