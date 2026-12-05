@@ -1,34 +1,52 @@
 <div align="center">
 
-# Nexonic Download Manager
+# IDM
 
-<img src="packaging/icon-1024.png" alt="Nexonic Universal Download Manager icon" width="112" height="112">
+<img src="docs/idm-icon.png" alt="IDM icon" width="112" height="112">
 
-**Free, open-source download manager for macOS, Windows, Linux and Android, with an iPhone and iPad build for testing.**
+**Customized open-source download manager for Linux, forked from [Nexonic Download Manager](https://github.com/nexonic-technologies/nexonic-download-manager).**
 
-**Download every photo and video of an Instagram, TikTok or Facebook profile in one click.** A free download manager with up to
-256 adaptive connections, resumable downloads, queues, scheduling,
-a per-download speed limiter, BitTorrent and browser integration. Save videos from YouTube, Instagram, Facebook,
-X, TikTok and 1,000+ sites on desktop and Android.
+Up to 256 adaptive connections, resumable downloads, queues, scheduling, per-download speed limiter, BitTorrent, browser integration, and video/profile downloads — paired with a redesigned minimalist monochrome dark interface.
 
-[![Latest release](https://img.shields.io/github/v/release/nexonic-technologies/nexonic-download-manager?label=download)](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest)
-[![Support on Patreon](https://img.shields.io/badge/support-Patreon-f96854?logo=patreon&logoColor=white)](https://www.patreon.com/Shahrukhalid)
-![macOS 13+](https://img.shields.io/badge/macOS-13%2B-black)
-![Windows 10+](https://img.shields.io/badge/Windows-10%2B-0078D6)
-![Linux](https://img.shields.io/badge/Linux-x64%20%7C%20ARM64-FCC624)
-![Android 10+](https://img.shields.io/badge/Android-10%2B-3DDC84)
-![iOS 17+ (testing)](https://img.shields.io/badge/iPhone%20%26%20iPad-testing-555555)
+[![Latest release](https://img.shields.io/github/v/release/Maxdesigna7x/IDM?label=download)](https://github.com/Maxdesigna7x/IDM/releases/latest)
+![Linux](https://img.shields.io/badge/Linux-x64-22C55E)
 [![MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](LICENSE)
-[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16392/badge)](https://www.bestpractices.dev/projects/16392)
-[![Website](https://img.shields.io/badge/website-nexonictechnologies.com-4f46e5)](https://nexonictechnologies.com/project/ndm/)
 
-**[Official website](https://nexonictechnologies.com/project/ndm/)** · **[Tiếng Việt](README.vi.md)** · **[Download](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest)** · **[User guide](docs/HELP.md)** · **[What's new](CHANGELOG.md)** · **[Contact us](https://nexonictechnologies.com/contact/)** · **[Guides](https://nexonictechnologies.com/project/ndm/#guides)**
+**[Download Release](https://github.com/Maxdesigna7x/IDM/releases/latest)** · **[Changes from Original](#changes-from-the-original)** · **[User guide](docs/HELP.md)** · **[Upstream Project](https://github.com/nexonic-technologies/nexonic-download-manager)**
 
-<img src="https://raw.githubusercontent.com/nexonic-technologies/nexonic-download-manager/screenshots/mac-main.png" alt="Nexonic Download Manager on macOS" width="880">
+<img src="docs/idm-screenshot.png" alt="IDM running on Linux" width="880">
 
 </div>
 
-## Download
+## Changes from the Original
+
+This fork keeps the full download core and features of [Nexonic Download Manager](https://github.com/nexonic-technologies/nexonic-download-manager) while redesigning the Linux desktop interface:
+
+- **Single-row responsive toolbar with overflow menu (`⋯`)**: Replaced the multi-row wrapping toolbar with a strict single-row layout. When the window narrows, excess actions automatically move into a `⋯` dropdown menu instead of wrapping onto a second row.
+- **Hideable sidebar with centered `<` / `>` divider handle**: Added a centered toggle button directly on the vertical divider between the sidebar and the downloads list (also accessible via `Ctrl+B` and `View → Show Sidebar`), with visibility persisted across sessions.
+- **Collapsible sidebar sections**: Category groups (`All Downloads`, `Unfinished`, `Finished`, custom categories, and `Queues`) can be expanded or collapsed individually and remember their state.
+- **Unified matte desaturated dark theme (`IDM Dark`)**: Replaced the default bright-blue/pure-black palette with pure neutral desaturated dark grays (`#0D0D0D`, `#121212`, `#242424`, `#262626`) applied consistently across all windows, dialogs, menus, context menus, tabs, inputs, and panels, while preserving the green progress bars and colored file-type badges.
+- **Minimalist thin-stroke icons**: Replaced the multi-colored filled toolbar icons with clean monochrome vector outline icons across the toolbar and sidebar.
+- **IDM branding & custom icon**: Renamed the Linux app, desktop entry, tray tooltip, help/about windows, and notifications to **IDM**, and replaced all Linux app and tray icons with the new `icon.png`.
+
+## Download (IDM Linux x64)
+
+Download the latest self-contained Linux x64 build from **[Releases](https://github.com/Maxdesigna7x/IDM/releases/latest)**:
+
+```bash
+tar -xzf IDM-v0.38.0-idm.1-linux-x64.tar.gz
+./IDM/NexonicDownloadManager
+```
+
+Or run directly from source with the .NET 10 SDK:
+
+```bash
+dotnet run --project linux/App/App.csproj
+```
+
+---
+
+## Upstream Downloads (macOS, Windows, Android, iOS & Extensions)
 
 | System | File |
 |---|---|
@@ -36,11 +54,7 @@ X, TikTok and 1,000+ sites on desktop and Android.
 | **Windows** 10 / 11 | [NexonicDownloadManager-Windows-Setup.exe](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicDownloadManager-Windows-Setup.exe) |
 | Windows, no install | [NexonicDownloadManager-Windows-Portable.zip](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicDownloadManager-Windows-Portable.zip) |
 | **Windows 11 on Arm** | [NexonicDownloadManager-Windows-ARM64-Setup.exe](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicDownloadManager-Windows-ARM64-Setup.exe) · [portable](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicDownloadManager-Windows-ARM64-Portable.zip) |
-| **Linux**, x86-64 | [NexonicDownloadManager-Linux-x86_64.AppImage](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicDownloadManager-Linux-x86_64.AppImage) |
-| Linux on ARM (64-bit) | [NexonicDownloadManager-Linux-aarch64.AppImage](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicDownloadManager-Linux-aarch64.AppImage) |
-| Ubuntu, Debian, Mint, Pop!_OS (.deb) and Fedora, openSUSE (.rpm) | [All Linux files](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest) · [Linux guide](docs/LINUX.md) |
 | **Android** 10+ (phones and tablets) | [NexonicDownloadManager-Android.apk](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicDownloadManager-Android.apk) |
-| Android, older 32-bit phones | [NexonicDownloadManager-Android-32bit.apk](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicDownloadManager-Android-32bit.apk) |
 | **iPhone and iPad** (iOS/iPadOS 17+, testing) | [Unsigned IPA](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicDownloadManager-iOS-unsigned.ipa) · [Signing and installation guide](ios/README.md#install-the-release-ipa) |
 | Chrome, Edge, Brave, Opera extension | [NexonicExtension-Chrome.zip](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicExtension-Chrome.zip) |
 | Firefox add-on | [NexonicAddon-Firefox.xpi](https://github.com/nexonic-technologies/nexonic-download-manager/releases/latest/download/NexonicAddon-Firefox.xpi) |
