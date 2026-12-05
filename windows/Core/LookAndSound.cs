@@ -23,7 +23,7 @@ public sealed class ColorScheme
 
     public static readonly ColorScheme[] BuiltIn =
     {
-        new() { Name = "IDM Dark", Base = "dark", Background = "#0F1012", Panel = "#131417", Text = "#E2E5EC", Muted = "#8A909C", Accent = "#22C55E", Line = "#22252B", Selected = "#232730" },
+        new() { Name = "IDM Dark", Base = "dark", Background = "#0D0D0D", Panel = "#121212", Text = "#E4E4E4", Muted = "#8E8E8E", Accent = "#22C55E", Line = "#242424", Selected = "#262626" },
         new() { Name = "Ocean", Base = "dark", Background = "#0E1A24", Panel = "#13222F", Text = "#E3EEF7", Muted = "#9DB4C7", Accent = "#3AA0F2", Line = "#24384A", Selected = "#1C3D5C" },
         new() { Name = "Forest", Base = "light", Background = "#F4F8F3", Panel = "#FFFFFF", Text = "#1D2B1F", Muted = "#4E6352", Accent = "#2E7D32", Line = "#DCE6DA", Selected = "#D8EBD6" },
         new() { Name = "Midnight", Base = "dark", Background = "#0B0B10", Panel = "#14141C", Text = "#EDEDF5", Muted = "#A3A3B8", Accent = "#8B7CF6", Line = "#26263A", Selected = "#2A2547" },
