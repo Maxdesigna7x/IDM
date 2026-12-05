@@ -73,9 +73,9 @@ public sealed class App : Application
 
         var isDark = scheme.Base == "dark";
         var cardHex = isDark ? ColorScheme.Mix(scheme.Panel, scheme.Text, 0.05) : ColorScheme.Mix(scheme.Panel, scheme.Background, 0.5);
-        var cardHoverHex = isDark ? ColorScheme.Mix(scheme.Panel, scheme.Text, 0.11) : ColorScheme.Mix(scheme.Background, scheme.Text, 0.06);
-        var sidebarHex = isDark ? ColorScheme.Mix(scheme.Background, scheme.Panel, 0.55) : ColorScheme.Mix(scheme.Background, scheme.Panel, 0.4);
-        var inputHex = isDark ? ColorScheme.Mix(scheme.Background, scheme.Panel, 0.65) : scheme.Panel;
+        var cardHoverHex = isDark ? ColorScheme.Mix(scheme.Panel, scheme.Text, 0.10) : ColorScheme.Mix(scheme.Background, scheme.Text, 0.06);
+        var sidebarHex = isDark ? scheme.Background : ColorScheme.Mix(scheme.Background, scheme.Panel, 0.4);
+        var inputHex = isDark ? ColorScheme.Mix(scheme.Panel, scheme.Text, 0.03) : scheme.Panel;
 
         app.Resources["IdmWindowBg"] = B(scheme.Background);
         app.Resources["IdmPanelBg"] = B(scheme.Panel);
@@ -88,17 +88,6 @@ public sealed class App : Application
         app.Resources["IdmMutedBrush"] = B(scheme.Muted);
         app.Resources["IdmAccentBrush"] = B(scheme.Accent);
         app.Resources["IdmSelectedBrush"] = B(scheme.Selected);
-        app.Resources["IdmMenuGradient"] = new Avalonia.Media.LinearGradientBrush
-        {
-            StartPoint = new RelativePoint(0, 0.5, RelativeUnit.Relative),
-            EndPoint = new RelativePoint(1, 0.5, RelativeUnit.Relative),
-            GradientStops =
-            {
-                new Avalonia.Media.GradientStop(C(scheme.Accent), 0.0),
-                new Avalonia.Media.GradientStop(C(ColorScheme.Mix(scheme.Accent, scheme.Panel, 0.58)), 0.48),
-                new Avalonia.Media.GradientStop(C(scheme.Panel), 0.92),
-            },
-        };
 
         if (idmStyles != null) { app.Styles.Remove(idmStyles); idmStyles = null; }
         idmStyles = BuildUnifiedStyles(scheme, cardHex, cardHoverHex, inputHex);

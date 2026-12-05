@@ -195,11 +195,11 @@ public sealed class MainWindow : Window
 
     // ---- layout ----
 
-    sealed record ToolEntry(Button Button, string Icon, string Caption, Action Click);
-    readonly StackPanel toolbar = new() { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+    sealed record ToolEntry(Button Button, string Icon, string Caption, Action Click, Control? LeadingDivider = null);
+    readonly StackPanel toolbar = new() { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
     readonly List<ToolEntry> toolEntries = new();
     readonly Button overflowButton = new() { IsVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) };
-    readonly Button sidebarOpenButton = new() { IsVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 2, 0) };
+    readonly Button sidebarToggleButton = new() { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
     DockPanel? topBar;
     Border? topBarBorder;
     Button? resumeButton, stopButton, deleteButton;
@@ -302,13 +302,12 @@ public sealed class MainWindow : Window
             manager.ApplySettings(manager.Settings);
             ApplyToolbar();
         };
-        var menu = new Menu { Background = Brushes.Transparent, Padding = new Thickness(8, 2) };
+        var menu = new Menu { Background = Brushes.Transparent, Padding = new Thickness(10, 4) };
         menu.Styles.Add(new Style(x => x.OfType<Menu>().Child().OfType<MenuItem>())
         {
             Setters =
             {
-                new Setter(MenuItem.ForegroundProperty, Brushes.White),
-                new Setter(MenuItem.FontWeightProperty, FontWeight.Medium),
+                new Setter(MenuItem.FontWeightProperty, FontWeight.Normal),
                 new Setter(MenuItem.FontSizeProperty, 13.0),
             },
         });
@@ -357,14 +356,15 @@ public sealed class MainWindow : Window
         return menu;
     }
 
-    /// <summary>Shows or hides the left categories sidebar and saves the preference.</summary>
+    /// <summary>Shows or hides the left categories sidebar and updates the centered divider handle (&lt; / &gt;).</summary>
     void SetSidebarVisible(bool visible, bool save = true)
     {
         sidebarVisible = visible;
         sidebarContainer.IsVisible = visible;
-        sidebarOpenButton.IsVisible = !visible;
         showSidebarItem.IsChecked = visible;
-        UpdateToolbarOverflow();
+        sidebarToggleButton.Content = Ui.StrokeIcon(visible ? Ui.MinimalIcons.ChevronLeft : Ui.MinimalIcons.ChevronRight, 12, null, 1.8);
+        ToolTip.SetTip(sidebarToggleButton, visible ? "Hide Sidebar (Ctrl+B)" : "Show Sidebar (Ctrl+B)");
+        AutomationProperties.SetName(sidebarToggleButton, visible ? "Hide Sidebar" : "Show Sidebar");
         if (!save) return;
         try
         {
@@ -399,13 +399,15 @@ public sealed class MainWindow : Window
         var totalWidth = topBar.Bounds.Width;
         if (totalWidth <= 0) return;
 
-        const double itemSlotWidth = 72.0;
-        const double searchReserve = 248.0;
-        const double overflowReserve = 48.0;
-        var sidebarBtnReserve = sidebarOpenButton.IsVisible ? 48.0 : 0.0;
-        var available = totalWidth - searchReserve - sidebarBtnReserve - 20.0;
+        const double itemSlotWidth = 70.0;
+        const double dividerSlotWidth = 14.0;
+        const double searchReserve = 264.0;
+        const double overflowReserve = 44.0;
+        var available = totalWidth - searchReserve - 20.0;
 
-        var totalNeeded = toolEntries.Count * itemSlotWidth;
+        double totalNeeded = 0;
+        foreach (var e in toolEntries) totalNeeded += itemSlotWidth + (e.LeadingDivider != null ? dividerSlotWidth : 0);
+
         int visibleCount;
         if (totalNeeded <= available)
         {
@@ -413,12 +415,25 @@ public sealed class MainWindow : Window
         }
         else
         {
-            visibleCount = Math.Max(1, (int)Math.Floor((available - overflowReserve) / itemSlotWidth));
-            if (visibleCount > toolEntries.Count) visibleCount = toolEntries.Count;
+            var budget = available - overflowReserve;
+            double used = 0;
+            visibleCount = 0;
+            for (var i = 0; i < toolEntries.Count; i++)
+            {
+                var w = itemSlotWidth + (toolEntries[i].LeadingDivider != null ? dividerSlotWidth : 0);
+                if (visibleCount > 0 && used + w > budget) break;
+                used += w;
+                visibleCount++;
+            }
+            if (visibleCount < 1) visibleCount = 1;
         }
 
         for (var i = 0; i < toolEntries.Count; i++)
-            toolEntries[i].Button.IsVisible = i < visibleCount;
+        {
+            var show = i < visibleCount;
+            toolEntries[i].Button.IsVisible = show;
+            if (toolEntries[i].LeadingDivider is { } div) div.IsVisible = show;
+        }
 
         overflowButton.IsVisible = visibleCount < toolEntries.Count;
     }
@@ -453,41 +468,38 @@ public sealed class MainWindow : Window
 
         toolbar.Margin = new Thickness(10, 8, 4, 8);
         toolbar.VerticalAlignment = VerticalAlignment.Center;
-        Button Tool(string icon, string caption, string tip, Action click, bool primary = false)
+        Control? pendingDivider = null;
+        void Gap()
         {
-            var glyph = Ui.StrokeIcon(icon, 18, primary ? Ui.Accent : null, primary ? 1.85 : 1.55);
-            var pill = new Border
-            {
-                Width = 38,
-                Height = 38,
-                CornerRadius = new CornerRadius(10),
-                BorderThickness = new Thickness(1),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Child = glyph,
-            };
-            pill.Bind(Border.BackgroundProperty, pill.GetResourceObservable(primary ? "IdmSelectedBrush" : "IdmCardBg"));
-            pill.Bind(Border.BorderBrushProperty, pill.GetResourceObservable(primary ? "IdmAccentBrush" : "IdmBorderBrush"));
-
+            var sep = new Border { Width = 1, Height = 28, Margin = new Thickness(6, 0), VerticalAlignment = VerticalAlignment.Center };
+            sep.Bind(Border.BackgroundProperty, sep.GetResourceObservable("IdmBorderBrush"));
+            toolbar.Children.Add(sep);
+            pendingDivider = sep;
+        }
+        Button Tool(string icon, string caption, string tip, Action click)
+        {
+            var glyph = Ui.StrokeIcon(icon, 18, null, 1.5);
+            glyph.Opacity = 0.88;
             var label = new TextBlock
             {
                 Text = caption,
                 FontSize = 11,
-                Opacity = primary ? 0.95 : 0.72,
+                Opacity = 0.72,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 66,
+                MaxWidth = 64,
             };
             var b = new Button
             {
-                Padding = new Thickness(2, 4),
+                Padding = new Thickness(4, 7),
                 Width = 68,
                 HorizontalContentAlignment = HorizontalAlignment.Center,
                 Cursor = new Cursor(StandardCursorType.Hand),
                 Content = new StackPanel
                 {
-                    Spacing = 5,
+                    Spacing = 6,
                     HorizontalAlignment = HorizontalAlignment.Center,
-                    Children = { pill, label },
+                    Children = { glyph, label },
                 },
             };
             b.Classes.Add("tool-pill");
@@ -497,16 +509,18 @@ public sealed class MainWindow : Window
             AutomationProperties.SetHelpText(b, tip);
             b.Click += (_, _) => click();
             toolbar.Children.Add(b);
-            toolEntries.Add(new ToolEntry(b, icon, caption, click));
+            toolEntries.Add(new ToolEntry(b, icon, caption, click, pendingDivider));
+            pendingDivider = null;
             return b;
         }
 
-        Tool(Ui.MinimalIcons.Link, "Add URL", "Add one or more links (Ctrl+N)", () => _ = OnAdd(), primary: true);
+        Tool(Ui.MinimalIcons.Link, "Add URL", "Add one or more links (Ctrl+N)", () => _ = OnAdd());
         resumeButton = Tool(Ui.MinimalIcons.Play, "Resume", "Resume the selected downloads (Ctrl+R)", ResumeSelected);
         stopButton = Tool(Ui.MinimalIcons.Stop, "Stop", "Stop the selected downloads (Ctrl+.)", StopSelected);
         Tool(Ui.MinimalIcons.StopAll, "Stop All", "Stop every download (Ctrl+Shift+P)", manager.PauseAll);
         deleteButton = Tool(Ui.MinimalIcons.Delete, "Delete", "Remove the selected downloads from the list", () => _ = ConfirmRemove(Selected, toTrash: false));
         Tool(Ui.MinimalIcons.Trash, "Delete Completed", "Remove finished downloads from the list", () => _ = OnClear());
+        Gap();
         Tool(Ui.MinimalIcons.Options, "Options", "Options", () => _ = OpenOptions());
         Tool(Ui.MinimalIcons.Scheduler, "Scheduler", "Queues and timetables", () => _ = OnScheduler());
         Tool(Ui.MinimalIcons.StartQueue, "Start Queue", "Start the selected queue", StartQueue);
@@ -517,64 +531,42 @@ public sealed class MainWindow : Window
         Tool(Ui.MinimalIcons.SelectAll, "Select All", "Select every download in this list (click again to deselect)", ToggleSelectAll);
         Tool(Ui.MinimalIcons.Batch, "Batch", "Download a numbered series of files (Ctrl+Shift+B)", OpenBatch);
 
-        var overflowPill = new Border
-        {
-            Width = 36,
-            Height = 36,
-            CornerRadius = new CornerRadius(10),
-            BorderThickness = new Thickness(1),
-            Child = Ui.StrokeIcon(Ui.MinimalIcons.More, 18),
-        };
-        overflowPill.Bind(Border.BackgroundProperty, overflowPill.GetResourceObservable("IdmCardBg"));
-        overflowPill.Bind(Border.BorderBrushProperty, overflowPill.GetResourceObservable("IdmBorderBrush"));
-        overflowButton.Content = overflowPill;
-        overflowButton.Padding = new Thickness(2);
+        var overflowGlyph = Ui.StrokeIcon(Ui.MinimalIcons.More, 18);
+        overflowGlyph.Opacity = 0.78;
+        overflowButton.Content = overflowGlyph;
+        overflowButton.Padding = new Thickness(8, 8);
         overflowButton.Cursor = new Cursor(StandardCursorType.Hand);
         overflowButton.Classes.Add("tool-pill");
         ToolTip.SetTip(overflowButton, "More tools");
         AutomationProperties.SetName(overflowButton, "More tools");
         overflowButton.Click += (_, _) => ShowOverflowMenu();
 
-        var sidebarPill = new Border
-        {
-            Width = 36,
-            Height = 36,
-            CornerRadius = new CornerRadius(10),
-            BorderThickness = new Thickness(1),
-            Child = Ui.StrokeIcon(Ui.MinimalIcons.Sidebar, 18),
-        };
-        sidebarPill.Bind(Border.BackgroundProperty, sidebarPill.GetResourceObservable("IdmCardBg"));
-        sidebarPill.Bind(Border.BorderBrushProperty, sidebarPill.GetResourceObservable("IdmBorderBrush"));
-        sidebarOpenButton.Content = sidebarPill;
-        sidebarOpenButton.Padding = new Thickness(2);
-        sidebarOpenButton.Cursor = new Cursor(StandardCursorType.Hand);
-        sidebarOpenButton.Classes.Add("tool-pill");
-        ToolTip.SetTip(sidebarOpenButton, "Show Sidebar (Ctrl+B)");
-        AutomationProperties.SetName(sidebarOpenButton, "Show Sidebar");
-        sidebarOpenButton.Click += (_, _) => SetSidebarVisible(true);
+        var searchDivider = new Border { Width = 1, Height = 26, Margin = new Thickness(4, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+        searchDivider.Bind(Border.BackgroundProperty, searchDivider.GetResourceObservable("IdmBorderBrush"));
 
         var top = topBar = new DockPanel { LastChildFill = true };
-        var searchBox = new DockPanel { Margin = new Thickness(6, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+        var searchBox = new DockPanel { Margin = new Thickness(2, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
         var searchIcon = Ui.StrokeIcon(Ui.MinimalIcons.Search, 15);
         searchIcon.Margin = new Thickness(0, 0, 8, 0);
-        searchIcon.Opacity = 0.6;
+        searchIcon.Opacity = 0.55;
+        DockPanel.SetDock(searchDivider, Dock.Left);
         DockPanel.SetDock(searchIcon, Dock.Left);
+        searchBox.Children.Add(searchDivider);
         searchBox.Children.Add(searchIcon);
         searchBox.Children.Add(search);
         ToolTip.SetTip(search, "Search by file name or link (Ctrl+F)");
         AutomationProperties.SetName(search, "Search downloads");
         DockPanel.SetDock(searchBox, Dock.Right);
         DockPanel.SetDock(overflowButton, Dock.Right);
-        DockPanel.SetDock(sidebarOpenButton, Dock.Left);
         top.Children.Add(searchBox);
         top.Children.Add(overflowButton);
-        top.Children.Add(sidebarOpenButton);
         top.Children.Add(toolbar);
         top.SizeChanged += (_, _) => UpdateToolbarOverflow();
 
         var menu = BuildMenu();
-        var menuBar = new Border { Child = menu };
-        menuBar.Bind(Border.BackgroundProperty, menuBar.GetResourceObservable("IdmMenuGradient"));
+        var menuBar = new Border { Child = menu, BorderThickness = new Thickness(0, 0, 0, 1) };
+        menuBar.Bind(Border.BackgroundProperty, menuBar.GetResourceObservable("IdmPanelBg"));
+        menuBar.Bind(Border.BorderBrushProperty, menuBar.GetResourceObservable("IdmBorderBrush"));
         DockPanel.SetDock(menuBar, Dock.Top);
         root.Children.Add(menuBar);
 
@@ -598,18 +590,6 @@ public sealed class MainWindow : Window
         root.Children.Add(statusBorder);
 
         var sidebarHeader = new DockPanel { Margin = new Thickness(14, 12, 10, 8) };
-        var closeSidebarBtn = new Button
-        {
-            Content = Ui.StrokeIcon(Ui.MinimalIcons.Close, 13),
-            Cursor = new Cursor(StandardCursorType.Hand),
-            Opacity = 0.65,
-        };
-        closeSidebarBtn.Classes.Add("icon-btn");
-        ToolTip.SetTip(closeSidebarBtn, "Hide Sidebar (Ctrl+B)");
-        AutomationProperties.SetName(closeSidebarBtn, "Hide Sidebar");
-        closeSidebarBtn.Click += (_, _) => SetSidebarVisible(false);
-        DockPanel.SetDock(closeSidebarBtn, Dock.Right);
-        sidebarHeader.Children.Add(closeSidebarBtn);
         sidebarHeader.Children.Add(new TextBlock
         {
             Text = "Categories",
@@ -622,11 +602,32 @@ public sealed class MainWindow : Window
         DockPanel.SetDock(sidebarHeader, Dock.Top);
         sidebarLayout.Children.Add(sidebarHeader);
         sidebarLayout.Children.Add(sidebar);
+        sidebarContainer.BorderThickness = new Thickness(0);
         sidebarContainer.Child = sidebarLayout;
         sidebarContainer.Bind(Border.BackgroundProperty, sidebarContainer.GetResourceObservable("IdmSidebarBg"));
-        sidebarContainer.Bind(Border.BorderBrushProperty, sidebarContainer.GetResourceObservable("IdmBorderBrush"));
+
+        // Centered < / > handle directly on the vertical divider between the sidebar and the main area.
+        var dividerLine = new Border { Width = 1, HorizontalAlignment = HorizontalAlignment.Center };
+        dividerLine.Bind(Border.BackgroundProperty, dividerLine.GetResourceObservable("IdmBorderBrush"));
+
+        sidebarToggleButton.Width = 16;
+        sidebarToggleButton.Height = 44;
+        sidebarToggleButton.Padding = new Thickness(0);
+        sidebarToggleButton.CornerRadius = new CornerRadius(6);
+        sidebarToggleButton.BorderThickness = new Thickness(1);
+        sidebarToggleButton.Cursor = new Cursor(StandardCursorType.Hand);
+        sidebarToggleButton.Bind(Button.BackgroundProperty, sidebarToggleButton.GetResourceObservable("IdmPanelBg"));
+        sidebarToggleButton.Bind(Button.BorderBrushProperty, sidebarToggleButton.GetResourceObservable("IdmBorderBrush"));
+        sidebarToggleButton.Click += (_, _) => SetSidebarVisible(!sidebarVisible);
+
+        var dividerRail = new Grid { Width = 16, Background = Brushes.Transparent };
+        dividerRail.Children.Add(dividerLine);
+        dividerRail.Children.Add(sidebarToggleButton);
+
         DockPanel.SetDock(sidebarContainer, Dock.Left);
+        DockPanel.SetDock(dividerRail, Dock.Left);
         root.Children.Add(sidebarContainer);
+        root.Children.Add(dividerRail);
         SetSidebarVisible(sidebarVisible, save: false);
 
         var center = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
@@ -642,7 +643,7 @@ public sealed class MainWindow : Window
             CornerRadius = new CornerRadius(18),
             BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Center,
-            Child = Ui.StrokeIcon(Ui.MinimalIcons.Torrent, 34, Ui.Accent, 1.5),
+            Child = Ui.StrokeIcon(Ui.MinimalIcons.Torrent, 34, null, 1.5),
         };
         emptyIconWrap.Bind(Border.BackgroundProperty, emptyIconWrap.GetResourceObservable("IdmCardBg"));
         emptyIconWrap.Bind(Border.BorderBrushProperty, emptyIconWrap.GetResourceObservable("IdmBorderBrush"));
@@ -923,7 +924,8 @@ public sealed class MainWindow : Window
             DockPanel.SetDock(chevron, Dock.Right);
             row.Children.Add(chevron);
 
-            var icon = Ui.StrokeIcon(iconPath, 15, Ui.Accent, 1.7);
+            var icon = Ui.StrokeIcon(iconPath, 15, null, 1.55);
+            icon.Opacity = 0.72;
             icon.Margin = new Thickness(0, 0, 9, 0);
             DockPanel.SetDock(icon, Dock.Left);
             row.Children.Add(icon);
@@ -955,7 +957,7 @@ public sealed class MainWindow : Window
             sidebar.Items.Add(item);
         }
 
-        void Entry(string text, string key, string iconPath, IBrush? iconStroke = null, int indent = 0, string? collapsibleSection = null)
+        void Entry(string text, string key, string iconPath, int indent = 0, string? collapsibleSection = null)
         {
             var row = new DockPanel { LastChildFill = true };
 
@@ -966,7 +968,7 @@ public sealed class MainWindow : Window
                 var chevBtn = new Button
                 {
                     Content = Ui.StrokeIcon(expanded ? Ui.MinimalIcons.ChevronDown : Ui.MinimalIcons.ChevronRight, 13),
-                    Opacity = 0.6,
+                    Opacity = 0.55,
                     Padding = new Thickness(4, 2),
                     Margin = new Thickness(4, 0, 0, 0),
                     VerticalAlignment = VerticalAlignment.Center,
@@ -991,7 +993,8 @@ public sealed class MainWindow : Window
             DockPanel.SetDock(count, Dock.Right);
             row.Children.Add(count);
 
-            var icon = Ui.StrokeIcon(iconPath, indent == 0 ? 15 : 14, iconStroke, indent == 0 ? 1.7 : 1.55);
+            var icon = Ui.StrokeIcon(iconPath, indent == 0 ? 15 : 14, null, indent == 0 ? 1.55 : 1.45);
+            icon.Opacity = indent == 0 ? 0.72 : 0.62;
             icon.Margin = new Thickness(0, 0, 9, 0);
             DockPanel.SetDock(icon, Dock.Left);
             row.Children.Add(icon);
@@ -1028,17 +1031,17 @@ public sealed class MainWindow : Window
             if (collapsedSections.Contains(sectionKey)) return;
             foreach (var c in Enum.GetNames<FileCategory>())
             {
-                var (icon, color) = CategoryVisual(c);
-                Entry(Label(c), prefix + c, icon, Ui.Brush(color), indent: 1);
+                var (icon, _) = CategoryVisual(c);
+                Entry(Label(c), prefix + c, icon, indent: 1);
             }
         }
 
-        Entry(L.T("All Downloads"), "all", Ui.MinimalIcons.Folder, Ui.Accent, collapsibleSection: "all");
+        Entry(L.T("All Downloads"), "all", Ui.MinimalIcons.Folder, collapsibleSection: "all");
         Types("cat:", "all");
-        Entry(L.T("In Progress"), "active", Ui.MinimalIcons.Activity, Ui.Accent);
-        Entry(L.T("Unfinished"), "unfinished", Ui.MinimalIcons.Folder, Ui.Accent, collapsibleSection: "unfinished");
+        Entry(L.T("In Progress"), "active", Ui.MinimalIcons.Activity);
+        Entry(L.T("Unfinished"), "unfinished", Ui.MinimalIcons.Folder, collapsibleSection: "unfinished");
         Types("ucat:", "unfinished");
-        Entry(L.T("Finished"), "finished", Ui.MinimalIcons.FolderCheck, Ui.Accent, collapsibleSection: "finished");
+        Entry(L.T("Finished"), "finished", Ui.MinimalIcons.FolderCheck, collapsibleSection: "finished");
         Types("fcat:", "finished");
 
         if (FileCategories.Custom.Count > 0)
@@ -1046,13 +1049,13 @@ public sealed class MainWindow : Window
             SectionHeader(L.T("Categories"), "custom", Ui.MinimalIcons.Layers);
             if (!collapsedSections.Contains("custom"))
                 foreach (var c in FileCategories.Custom)
-                    Entry((c.Icon.Length > 0 ? c.Icon + " " : "") + c.Name, "ccat:" + c.Name, Ui.MinimalIcons.Folder, Ui.Accent, indent: 1);
+                    Entry((c.Icon.Length > 0 ? c.Icon + " " : "") + c.Name, "ccat:" + c.Name, Ui.MinimalIcons.Folder, indent: 1);
         }
 
         SectionHeader(L.T("Queues"), "queues", Ui.MinimalIcons.Queue);
         if (!collapsedSections.Contains("queues"))
             foreach (var q in manager.Queues)
-                Entry((q.IsMain ? L.T(q.Name) : q.Name), "queue:" + q.Id, q.Running ? Ui.MinimalIcons.Play : Ui.MinimalIcons.Stop, q.Running ? Ui.Accent : Ui.Idle, indent: 1);
+                Entry((q.IsMain ? L.T(q.Name) : q.Name), "queue:" + q.Id, q.Running ? Ui.MinimalIcons.Play : Ui.MinimalIcons.Stop, indent: 1);
 
         sidebar.SelectedItem = sidebar.Items.OfType<ListBoxItem>().FirstOrDefault(i => (string?)i.Tag == filter)
                                ?? sidebar.Items.OfType<ListBoxItem>().FirstOrDefault(i => (string?)i.Tag == "all");

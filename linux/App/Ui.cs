@@ -161,6 +161,7 @@ public static class Ui
         public const string Sidebar = "M4,5 H20 A1.5,1.5 0 0 1 21.5,6.5 V17.5 A1.5,1.5 0 0 1 20,19 H4 A1.5,1.5 0 0 1 2.5,17.5 V6.5 A1.5,1.5 0 0 1 4,5 Z M9,5 V19";
         public const string Close = "M6,6 L18,18 M18,6 L6,18";
         public const string ChevronDown = "M6,9 L12,15 L18,9";
+        public const string ChevronLeft = "M15,6 L9,12 L15,18";
         public const string ChevronRight = "M9,6 L15,12 L9,18";
         public const string Search = "M11,4 A7,7 0 1 0 11,18 A7,7 0 1 0 11,4 Z M16.5,16.5 L21,21";
         public const string Folder = "M3,7 A2,2 0 0 1 5,5 H9 L11,7 H19 A2,2 0 0 1 21,9 V17 A2,2 0 0 1 19,19 H5 A2,2 0 0 1 3,17 Z";
