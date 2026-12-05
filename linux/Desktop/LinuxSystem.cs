@@ -137,7 +137,7 @@ public static class LinuxSystem
     /// <summary>A desktop notification (notify-send). Does nothing when notifications are not available.</summary>
     public static void Notify(string title, string body, string? icon = null)
     {
-        var args = new List<string> { "--app-name=Nexonic Download Manager" };
+        var args = new List<string> { "--app-name=IDM" };
         if (icon is { Length: > 0 }) args.Add("--icon=" + icon);
         args.Add(title);
         args.Add(body);
@@ -150,7 +150,7 @@ public static class LinuxSystem
 
     public static void PlayDoneSound()
     {
-        if (Run("canberra-gtk-play", "-i", "complete", "-d", "Nexonic Download Manager")) return;
+        if (Run("canberra-gtk-play", "-i", "complete", "-d", "IDM")) return;
         const string sound = "/usr/share/sounds/freedesktop/stereo/complete.oga";
         if (File.Exists(sound) && !Run("pw-play", sound)) Run("paplay", sound);
     }

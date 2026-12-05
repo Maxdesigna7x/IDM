@@ -72,7 +72,7 @@ public static class Updater
         }
         if (!Updates.IsNewer(release.Version, current))
         {
-            if (manual) await Ui.Message(owner, "You're up to date", $"Nexonic Download Manager {current} is the newest version.");
+            if (manual) await Ui.Message(owner, "You're up to date", $"IDM {current} is the newest version.");
             return;
         }
         if (!manual && manager.Settings.SkippedVersion == release.Version) return;
@@ -98,7 +98,7 @@ public static class Updater
             WindowStartupLocation = WindowStartupLocation.CenterScreen, Topmost = true,
         };
         var root = new StackPanel { Margin = new Thickness(20) };
-        root.Children.Add(Ui.Title("A new version of Nexonic Download Manager is available", 15));
+        root.Children.Add(Ui.Title("A new version of IDM is available", 15));
         root.Children.Add(new TextBlock { Text = $"Version {r.Version} is ready to install. You have {current}.", Margin = new Thickness(0, 6, 0, 10) });
         root.Children.Add(new TextBlock { Text = "What's new:", FontWeight = FontWeight.SemiBold });
         var notes = Updates.Notes(r.Notes, current);
@@ -134,7 +134,7 @@ public static class Updater
         installing = true;
         var progress = new Window
         {
-            Title = "Updating Nexonic Download Manager", Width = 380, SizeToContent = SizeToContent.Height, CanResize = false, Icon = Ui.WindowIcon,
+            Title = "Updating IDM", Width = 380, SizeToContent = SizeToContent.Height, CanResize = false, Icon = Ui.WindowIcon,
             WindowStartupLocation = WindowStartupLocation.CenterScreen, Topmost = true,
             Content = new StackPanel
             {

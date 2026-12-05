@@ -70,7 +70,7 @@ public static class Ui
 
     public static string Bytes(long n) => Row.Bytes(n);
 
-    /// <summary>A coloured badge with the file's extension, in place of the system's file icons.</summary>
+    /// <summary>A dark rounded pill badge with a coloured file extension label, matching the modern dark theme.</summary>
     public static Control FileBadge(string fileName, double size = 32)
     {
         var category = FileCategories.Of(fileName);
@@ -82,22 +82,101 @@ public static class Ui
         };
         var color = category switch
         {
-            FileCategory.Video => "#8250DF", FileCategory.Music => "#BF3989", FileCategory.Images => "#1A7F37",
-            FileCategory.Documents => "#0969DA", FileCategory.Compressed => "#9A6700", FileCategory.Programs => "#CF222E", FileCategory.Models => "#6639BA", _ => "#6E7781",
+            FileCategory.Video => "#A855F7",
+            FileCategory.Music => "#38BDF8",
+            FileCategory.Images => "#22C55E",
+            FileCategory.Documents => "#F59E0B",
+            FileCategory.Compressed => "#818CF8",
+            FileCategory.Programs => "#F43F5E",
+            FileCategory.Models => "#C084FC",
+            _ => "#94A3B8",
         };
-        return new Border
+        var badge = new Border
         {
-            Width = size, Height = size, CornerRadius = new CornerRadius(size / 6), Background = Brush(color),
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(Math.Max(6, size / 4.0)),
+            BorderThickness = new Thickness(1),
             Child = new TextBlock
             {
-                Text = ext, Foreground = Brushes.White, FontWeight = FontWeight.Bold, FontSize = Math.Max(7, size / (ext.Length >= 4 ? 4.2 : 3.4)),
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                Text = ext,
+                Foreground = Brush(color),
+                FontWeight = FontWeight.SemiBold,
+                FontSize = Math.Max(8, size / (ext.Length >= 4 ? 3.8 : 3.1)),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
             },
+        };
+        badge.Bind(Border.BackgroundProperty, badge.GetResourceObservable("IdmCardBg"));
+        badge.Bind(Border.BorderBrushProperty, badge.GetResourceObservable("IdmBorderBrush"));
+        return badge;
+    }
+
+    /// <summary>A simple filled icon drawn from path data on a 24 × 24 grid.</summary>
+    public static PathIcon Icon(string data, double size = 20) => new() { Data = Geometry.Parse(data), Width = size, Height = size };
+
+    /// <summary>A crisp minimalist thin-stroke icon on a 24 × 24 grid.</summary>
+    public static Control StrokeIcon(string data, double size = 18, IBrush? stroke = null, double thickness = 1.65)
+    {
+        var path = new Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse(data),
+            Fill = Brushes.Transparent,
+            StrokeThickness = thickness,
+            StrokeLineCap = PenLineCap.Round,
+            StrokeJoin = PenLineJoin.Round,
+            Width = 24,
+            Height = 24,
+        };
+        if (stroke != null) path.Stroke = stroke;
+        else path.Bind(Avalonia.Controls.Shapes.Shape.StrokeProperty, path.GetResourceObservable("IdmTextBrush"));
+        return new Viewbox
+        {
+            Width = size,
+            Height = size,
+            Stretch = Stretch.Uniform,
+            Child = path,
         };
     }
 
-    /// <summary>A simple line icon drawn from path data on a 24 × 24 grid.</summary>
-    public static PathIcon Icon(string data, double size = 20) => new() { Data = Geometry.Parse(data), Width = size, Height = size };
+    /// <summary>Minimalist 24 × 24 thin-stroke icon paths.</summary>
+    public static class MinimalIcons
+    {
+        public const string Link = "M10,13 A5,5 0 0 0 17.54,13.54 L20.54,10.54 A5,5 0 0 0 13.46,3.46 L11.75,5.17 M14,11 A5,5 0 0 0 6.46,10.46 L3.46,13.46 A5,5 0 0 0 10.54,20.54 L12.25,18.83";
+        public const string ProfileBatch = "M4,7 H16 A2,2 0 0 1 18,9 V18 A2,2 0 0 1 16,20 H4 A2,2 0 0 1 2,18 V9 A2,2 0 0 1 4,7 Z M6,4 H18 A2,2 0 0 1 20,6 V16 M9,11 L13,13.5 L9,16 Z";
+        public const string Torrent = "M12,3 V15 M7,10 L12,15 L17,10 M4,19 H20";
+        public const string Play = "M7,5 L19,12 L7,19 Z";
+        public const string Stop = "M7,6 H17 A1.5,1.5 0 0 1 18.5,7.5 V16.5 A1.5,1.5 0 0 1 17,18 H7 A1.5,1.5 0 0 1 5.5,16.5 V7.5 A1.5,1.5 0 0 1 7,6 Z";
+        public const string StopAll = "M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 Z M5.7,5.7 L18.3,18.3";
+        public const string SelectAll = "M5,4 H19 A1.5,1.5 0 0 1 20.5,5.5 V18.5 A1.5,1.5 0 0 1 19,20 H5 A1.5,1.5 0 0 1 3.5,18.5 V5.5 A1.5,1.5 0 0 1 5,4 Z M8,12 L11,15 L16.5,9";
+        public const string Delete = "M6,6 L18,18 M18,6 L6,18";
+        public const string Trash = "M4,7 H20 M10,11 V17 M14,11 V17 M6,7 L7,19 A2,2 0 0 0 9,21 H15 A2,2 0 0 0 17,19 L18,7 M9,7 V4 A1,1 0 0 1 10,3 H14 A1,1 0 0 1 15,4 V7";
+        public const string Scheduler = "M5,5 H19 A2,2 0 0 1 21,7 V19 A2,2 0 0 1 19,21 H5 A2,2 0 0 1 3,19 V7 A2,2 0 0 1 5,5 Z M16,3 V7 M8,3 V7 M3,10 H21 M8,14 H10 M14,14 H16 M8,17 H10";
+        public const string StartQueue = "M4,6 H13 M4,12 H11 M4,18 H13 M15,8 L20,12 L15,16 Z";
+        public const string StopQueue = "M4,6 H13 M4,12 H11 M4,18 H13 M15,9 H20 V15 H15 Z";
+        public const string Grabber = "M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 Z M3,12 H21 M12,3 A14,14 0 0 1 16,12 A14,14 0 0 1 12,21 A14,14 0 0 1 8,12 A14,14 0 0 1 12,3 Z";
+        public const string Batch = "M9,6 H20 M9,12 H20 M9,18 H20 M4,6 H5 M4,12 H5 M4,18 H5";
+        public const string Options = "M12,9 A3,3 0 1 0 12,15 A3,3 0 1 0 12,9 Z M12,3 V5 M12,19 V21 M4.2,7.5 L5.9,8.5 M18.1,15.5 L19.8,16.5 M4.2,16.5 L5.9,15.5 M18.1,8.5 L19.8,7.5 M3,12 H5 M19,12 H21";
+        public const string More = "M5,12 A1.2,1.2 0 1 0 5.01,12 Z M12,12 A1.2,1.2 0 1 0 12.01,12 Z M19,12 A1.2,1.2 0 1 0 19.01,12 Z";
+        public const string Sidebar = "M4,5 H20 A1.5,1.5 0 0 1 21.5,6.5 V17.5 A1.5,1.5 0 0 1 20,19 H4 A1.5,1.5 0 0 1 2.5,17.5 V6.5 A1.5,1.5 0 0 1 4,5 Z M9,5 V19";
+        public const string Close = "M6,6 L18,18 M18,6 L6,18";
+        public const string ChevronDown = "M6,9 L12,15 L18,9";
+        public const string ChevronRight = "M9,6 L15,12 L9,18";
+        public const string Search = "M11,4 A7,7 0 1 0 11,18 A7,7 0 1 0 11,4 Z M16.5,16.5 L21,21";
+        public const string Folder = "M3,7 A2,2 0 0 1 5,5 H9 L11,7 H19 A2,2 0 0 1 21,9 V17 A2,2 0 0 1 19,19 H5 A2,2 0 0 1 3,17 Z";
+        public const string FolderCheck = "M3,7 A2,2 0 0 1 5,5 H9 L11,7 H19 A2,2 0 0 1 21,9 V17 A2,2 0 0 1 19,19 H5 A2,2 0 0 1 3,17 Z M9,13 L11,15 L15,11";
+        public const string Activity = "M3,12 H7 L10,5 L14,19 L17,12 H21";
+        public const string Layers = "M12,3 L3,8 L12,13 L21,8 Z M3,13 L12,18 L21,13 M3,17 L12,22 L21,17";
+        public const string Archive = "M4,5 H20 V9 H4 Z M6,9 V19 H18 V9 M10,13 H14";
+        public const string FileText = "M6,3 H14 L19,8 V20 A1,1 0 0 1 18,21 H6 A1,1 0 0 1 5,20 V4 A1,1 0 0 1 6,3 Z M14,3 V8 H19 M9,13 H15 M9,17 H13";
+        public const string Music = "M9,18 V6 L20,4 V16 M9,18 A2.5,2.5 0 1 1 6.5,15.5 A2.5,2.5 0 0 1 9,18 Z M20,16 A2.5,2.5 0 1 1 17.5,13.5 A2.5,2.5 0 0 1 20,16 Z";
+        public const string Film = "M4,5 H20 V19 H4 Z M8,5 V19 M16,5 V19 M4,9 H8 M16,9 H20 M4,15 H8 M16,15 H20";
+        public const string Image = "M4,5 H20 V19 H4 Z M8.5,10 A1.5,1.5 0 1 0 8.51,10 Z M20,15 L15,10 L7,19";
+        public const string Cpu = "M7,7 H17 V17 H7 Z M10,4 V7 M14,4 V7 M10,17 V20 M14,17 V20 M4,10 H7 M4,14 H7 M17,10 H20 M17,14 H20";
+        public const string Sparkles = "M12,3 L13.8,8.2 L19,10 L13.8,11.8 L12,17 L10.2,11.8 L5,10 L10.2,8.2 Z M18,16 L19,18.5 L21.5,19.5 L19,20.5 L18,23 L17,20.5 L14.5,19.5 L17,18.5 Z";
+        public const string Box = "M12,3 L20,7.5 V16.5 L12,21 L4,16.5 V7.5 Z M12,12 L20,7.5 M12,12 L4,7.5 M12,12 V21";
+        public const string Queue = "M4,7 H16 M4,12 H16 M4,17 H12 M17,15 L21,17.5 L17,20 Z";
+    }
 
     /// <summary>Icon paths (drawn for this app). Holes are drawn the other way round, so they show with the non-zero rule.</summary>
     public static class Icons

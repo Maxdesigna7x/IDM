@@ -202,7 +202,7 @@ public sealed class Integration
     public static string DesktopEntry(string exec) =>
         "[Desktop Entry]\n" +
         "Type=Application\n" +
-        "Name=Nexonic Download Manager\n" +
+        "Name=IDM\n" +
         "GenericName=Download Manager\n" +
         "Comment=Fast downloads with pause and resume, queues, a scheduler and video downloads\n" +
         $"Exec={EscapeExec(exec)} %U\n" +

@@ -39,7 +39,7 @@ public sealed class DropTarget : Window
         TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
         Background = Brushes.Transparent;
         Topmost = true; ShowInTaskbar = false; CanResize = false; ShowActivated = false;
-        Title = "Nexonic drop target";
+        Title = "IDM drop target";
         ToolTip.SetTip(this, L.T("Drop links here to download them"));
         try
         {
@@ -47,7 +47,7 @@ public sealed class DropTarget : Window
             if (p.Length == 2 && int.TryParse(p[0], out var x) && int.TryParse(p[1], out var y)) Position = new PixelPoint(x, y);
         }
         catch { WindowStartupLocation = WindowStartupLocation.CenterScreen; }
-        var circle = new Ellipse { Fill = new SolidColorBrush(Color.FromRgb(37, 99, 235)), Stroke = Brushes.White, StrokeThickness = 2, Margin = new Thickness(4) };
+        var circle = new Ellipse { Fill = new SolidColorBrush(Color.Parse("#22C55E")), Stroke = new SolidColorBrush(Color.Parse("#E6E9EF")), StrokeThickness = 2, Margin = new Thickness(4) };
         var arrow = new TextBlock { Text = "↓", Foreground = Brushes.White, FontSize = 28, FontWeight = FontWeight.Bold,
                                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         Content = new Grid { Children = { circle, arrow } };

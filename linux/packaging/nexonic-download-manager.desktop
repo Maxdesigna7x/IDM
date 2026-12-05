@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Nexonic Download Manager
+Name=IDM
 GenericName=Download Manager
 Comment=Fast downloads with pause and resume, queues, a scheduler and video downloads
 Exec=nexonic-download-manager %U

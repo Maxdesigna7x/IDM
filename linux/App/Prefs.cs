@@ -8,7 +8,7 @@ namespace Nexonic.App;
 public sealed class Prefs
 {
     /// <summary>"system", "light", "dark", "scheme:Name" (a built-in colour scheme) or "custom" (the user's own).</summary>
-    public string Theme { get; set; } = "system";
+    public string Theme { get; set; } = "scheme:IDM Dark";
     /// <summary>The user's own colour scheme (JSON, see ColorScheme).</summary>
     public string SchemeJson { get; set; } = "";
     /// <summary>The font of the whole app; empty = the system's.</summary>
@@ -23,6 +23,10 @@ public sealed class Prefs
     public double? WindowWidth { get; set; }
     public double? WindowHeight { get; set; }
     public bool WindowMaximized { get; set; }
+    /// <summary>Whether the left categories sidebar is shown.</summary>
+    public bool SidebarVisible { get; set; } = true;
+    /// <summary>Sidebar parent sections that are collapsed ("all", "unfinished", "finished", "custom", "queues").</summary>
+    public List<string> CollapsedSections { get; set; } = new() { "unfinished", "finished" };
 
     static string FilePath => Path.Combine(AppPaths.Support, "linux.json");
 

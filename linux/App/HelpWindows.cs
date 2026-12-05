@@ -95,7 +95,8 @@ public static class HelpWindows
     public static void ShowHelp(Window owner)
     {
         if (help is { } open) { open.Activate(); return; }
-        var list = new ListBox { Width = 220, Background = Ui.Shade, Padding = new Thickness(4, 8) };
+        var list = new ListBox { Width = 220, Padding = new Thickness(4, 8) };
+        list.Bind(ListBox.BackgroundProperty, list.GetResourceObservable("IdmSidebarBg"));
         list.ItemsSource = Topics.Select(t => t.Title).ToList();
         var detail = new StackPanel { Margin = new Thickness(28, 20), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
 
@@ -124,7 +125,7 @@ public static class HelpWindows
         root.Children.Add(new ScrollViewer { Content = detail, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         var w = new Window
         {
-            Title = "Nexonic Download Manager Help", Width = 880, Height = 580, MinWidth = 640, MinHeight = 400, Icon = Ui.WindowIcon,
+            Title = "IDM Help", Width = 880, Height = 580, MinWidth = 640, MinHeight = 400, Icon = Ui.WindowIcon,
             WindowStartupLocation = owner.IsVisible ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen, Content = root,
         };
         list.SelectedIndex = 0;
@@ -137,7 +138,7 @@ public static class HelpWindows
     {
         var p = new StackPanel { Margin = new Thickness(28, 24, 28, 22) };
         p.Children.Add(new Image { Source = Ui.AppIcon, Width = 80, Height = 80, Margin = new Thickness(0, 0, 0, 10) });
-        p.Children.Add(new TextBlock { Text = "Nexonic Download Manager", FontSize = 20, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
+        p.Children.Add(new TextBlock { Text = "IDM", FontSize = 20, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
         p.Children.Add(new TextBlock { Text = $"Version {Version}", Opacity = 0.7, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) });
         p.Children.Add(new TextBlock { Text = "Free, open-source download manager for Mac, Windows, Linux, Android, iPhone and iPad.", Opacity = 0.7, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) });
         p.Children.Add(new StackPanel
@@ -161,7 +162,7 @@ public static class HelpWindows
         });
         var w = new Window
         {
-            Title = "About Nexonic Download Manager", Width = 480, SizeToContent = SizeToContent.Height, CanResize = false, Icon = Ui.WindowIcon,
+            Title = "About IDM", Width = 480, SizeToContent = SizeToContent.Height, CanResize = false, Icon = Ui.WindowIcon,
             WindowStartupLocation = owner.IsVisible ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
         };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 16, 0, 0) };

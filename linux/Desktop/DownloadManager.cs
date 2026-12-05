@@ -1088,12 +1088,12 @@ public sealed class Row : System.ComponentModel.INotifyPropertyChanged
     public static string Bytes(long n) => Units.Size(n);
 }
 
-/// <summary>The app's colours (Nexonic blue and the status colours).</summary>
+/// <summary>The app's colours (IDM emerald accent and the status colours).</summary>
 public static class StatusColors
 {
-    public const string Accent = "#1F6FEB";
-    public const string Waiting = "#D9821E";
-    public const string Idle = "#8B949E";
-    public const string Good = "#2DA44E";
-    public const string Bad = "#CF222E";
+    public const string Accent = "#22C55E";
+    public const string Waiting = "#F59E0B";
+    public const string Idle = "#8B93A1";
+    public const string Good = "#22C55E";
+    public const string Bad = "#EF4444";
 }
