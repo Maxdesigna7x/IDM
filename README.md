@@ -31,11 +31,19 @@ This fork keeps the full download core and features of [Nexonic Download Manager
 
 ## Download (IDM Linux x64)
 
-Download the latest self-contained Linux x64 build from **[Releases](https://github.com/Maxdesigna7x/IDM/releases/latest)**:
+Download the `.deb` or `.flatpak` for Linux x64 from **[Releases](https://github.com/Maxdesigna7x/IDM/releases/latest)**.
+
+On Debian or Ubuntu, install the `.deb` with APT. IDM requires the .NET 10 runtime.
 
 ```bash
-tar -xzf IDM-v0.38.0-idm.1-linux-x64.tar.gz
-./IDM/NexonicDownloadManager
+sudo apt install ./IDM-v0.38.0-idm.1-linux-amd64.deb
+```
+
+To install the Flatpak, use the bundled installer. It uses the Freedesktop 25.08 runtime from Flathub.
+
+```bash
+flatpak install --user ./IDM-v0.38.0-idm.1-linux-x86_64.flatpak
+flatpak run io.github.Maxdesigna7x.IDM
 ```
 
 Or run directly from source with the .NET 10 SDK:
